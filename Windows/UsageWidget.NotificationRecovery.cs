@@ -13,6 +13,7 @@ namespace ChatGPTUsage.Windows;
 
 public partial class UsageWidget
 {
+    private const double ScreenMargin = 8;
     private DispatcherTimer? notificationRecoveryTimer;
     private Point? notificationRecoveryPosition;
 

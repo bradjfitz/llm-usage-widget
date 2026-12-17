@@ -30,6 +30,19 @@ public partial class UsageWidget : Window
         InitializeComponent();
         DataContext = usage;
         this.openUsage = openUsage;
+        // Initialize native window size before Show; do not rely on a deferred Window.Height binding.
+        Height = usage.WidgetHeight;
+        System.ComponentModel.PropertyChangedEventHandler appearanceChanged = (_, e) =>
+        {
+            if (e.PropertyName == nameof(UsageViewModel.WidgetHeight))
+            {
+                Height = usage.WidgetHeight;
+                SizeToContent = SizeToContent.Width;
+                InvalidateMeasure();
+            }
+        };
+        usage.PropertyChanged += appearanceChanged;
+        Closed += (_, _) => usage.PropertyChanged -= appearanceChanged;
 
         SourceInitialized += (_, _) =>
         {

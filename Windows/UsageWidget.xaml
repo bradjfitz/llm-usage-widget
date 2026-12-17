@@ -2,17 +2,17 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:ChatGPTUsage.Windows"
-        Height="{Binding WidgetHeight}" MinWidth="60" SizeToContent="Width" ResizeMode="NoResize" WindowStyle="None"
+        Height="36" MinHeight="36" MaxHeight="64" MinWidth="60" SizeToContent="Width" ResizeMode="NoResize" WindowStyle="None"
         ShowInTaskbar="False" ShowActivated="False" Topmost="True"
         Background="Transparent" AllowsTransparency="True"
         MouseLeftButtonDown="Widget_MouseLeftButtonDown"
         MouseLeftButtonUp="Widget_MouseLeftButtonUp"
         MouseMove="Widget_MouseMove">
-    <Border Background="#D914171D" BorderBrush="#59616E" BorderThickness="1" CornerRadius="7" Padding="7,4"
+    <Border Height="{Binding WidgetHeight, FallbackValue=36}" Background="#D914171D" BorderBrush="#59616E" BorderThickness="1" CornerRadius="7" Padding="7,4"
             ToolTip="{Binding WidgetToolTip}">
         <Grid>
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" /><ColumnDefinition Width="20" />
+                <ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
