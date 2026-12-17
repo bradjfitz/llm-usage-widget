@@ -134,7 +134,7 @@ public sealed partial class UsageViewModel : INotifyPropertyChanged
     public bool IsStale => lastSuccessfulRefresh is not null &&
         (showingSavedQuota || lastRefreshFailed || DateTimeOffset.Now - lastSuccessfulRefresh >= TimeSpan.FromMinutes(2));
     public string WidgetRemaining => $"{(RemainingPercentage is int left ? $"{100-left}%" : "—")}{(IsStale ? " !" : "")}";
-    public string TrayText => $"ChatGPT {AllowanceHeading}: {(RemainingPercentage is int left ? $"{100-left}%" : "—")} used{(IsStale ? " (stale)" : "")}";
+    public string TrayText => $"LLM Usage\nChatGPT: {(RemainingPercentage is int left ? $"{100-left}% used" : "unavailable")}{(IsStale ? " (stale)" : "")}\n{ClaudeTrayText}";
     public string WidgetToolTip => $"{TrayText}." +
         (CreditWarningVisibility == Visibility.Visible ? " Included usage unavailable; eligible requests may use credits." : "") +
         $" Resets: {WeeklyResetTooltip}. {RefreshStatus}. Click to open usage. Drag to move.";

@@ -36,7 +36,7 @@ public partial class App : System.Windows.Application
 
         var menu = new Forms.ContextMenuStrip();
         menu.Items.Add("Show usage", null, (_, _) => Dispatcher.Invoke(() => mainWindow.ShowFromNotificationArea()));
-        menu.Items.Add("Refresh", null, async (_, _) => await Dispatcher.InvokeAsync(usage.RefreshAsync));
+        menu.Items.Add("Refresh", null, async (_, _) => await Dispatcher.InvokeAsync(async () => await Task.WhenAll(usage.RefreshAsync(), usage.RefreshClaudeNowAsync())));
         menu.Items.Add("Reset widget position", null, (_, _) => Dispatcher.Invoke(usageWidget.ResetPosition));
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add("Quit", null, (_, _) => Dispatcher.Invoke(ExitApplication));
@@ -44,7 +44,7 @@ public partial class App : System.Windows.Application
         notifyIcon = new Forms.NotifyIcon
         {
             Icon = TrayIcon.Create(),
-            Text = "ChatGPT Usage",
+            Text = usage.TrayText,
             Visible = true,
             ContextMenuStrip = menu
         };
@@ -60,7 +60,7 @@ public partial class App : System.Windows.Application
         {
             if (AppSettings.LastNotifiedCodexVersion == version) return;
             notifyIcon.ShowBalloonTip(5000, "Codex CLI update available",
-                $"Version {version} is available. Open ChatGPT Usage for update options.", Forms.ToolTipIcon.Info);
+                $"Version {version} is available. Open LLM Usage for update options.", Forms.ToolTipIcon.Info);
             try { AppSettings.LastNotifiedCodexVersion = version; }
             catch { /* The popup still offers the update. */ }
         };

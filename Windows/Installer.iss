@@ -39,7 +39,7 @@ Name: "{group}\MIT License"; Filename: "{app}\LICENSE"
 Type: files; Name: "{userprograms}\ChatGPT Usage.lnk"
 
 [Registry]
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "ChatGPT Usage"; ValueData: """{app}\{#MyAppExeName}"""; Flags: uninsdeletevalue; Check: ShouldEnableStartup
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "LLM Usage"; ValueData: """{app}\{#MyAppExeName}"""; Flags: uninsdeletevalue; Check: ShouldEnableStartup
 ; Preserve legacy settings shared with existing customized installations.
 
 [Run]
@@ -105,7 +105,7 @@ begin
     CodexInstallPage := CreateInputOptionPage(
       wpSelectDir,
       'Codex CLI required',
-      'ChatGPT Usage requires the Codex CLI to read your account usage.',
+      'LLM Usage uses Codex CLI to read ChatGPT account usage.',
       'Codex CLI was not found for this Windows account. Setup can install the official CLI now. You may need to run codex once after setup to sign in with ChatGPT.',
       False,
       False);
@@ -122,7 +122,7 @@ begin
      (not CodexInstallPage.Values[0]) then
   begin
     Result := MsgBox(
-      'Without Codex CLI, ChatGPT Usage cannot display usage limits. Continue without installing it?',
+      'Without Codex CLI, LLM Usage cannot display ChatGPT limits. Continue without installing it?',
       mbConfirmation,
       MB_YESNO) = IDYES;
   end;
@@ -148,7 +148,7 @@ begin
   begin
     Result :=
       'Setup could not prepare the Codex CLI installer. Go back and retry, ' +
-      'or install Codex CLI manually before using ChatGPT Usage.';
+      'or install Codex CLI manually before viewing ChatGPT usage in LLM Usage.';
     Exit;
   end;
 
@@ -162,7 +162,7 @@ begin
     Log(Format('Codex CLI installer failed with exit code %d.', [ResultCode]));
     Result :=
       'Codex CLI could not be installed. Check your internet connection and try again, ' +
-      'or go back and continue without it. ChatGPT Usage will not work until Codex CLI is installed. ' +
+      'or go back and continue without it. ChatGPT limits will be unavailable until Codex CLI is installed. ' +
       'Details were saved to ' +
       ExpandConstant('{localappdata}\Temp\ChatGPTUsage-CodexInstall.log') + '.';
     Exit;
@@ -172,7 +172,7 @@ begin
   begin
     Result :=
       'The Codex installer completed, but Codex CLI could not be found. ' +
-      'Go back and retry, or install Codex CLI manually before using ChatGPT Usage.';
+      'Go back and retry, or install Codex CLI manually before viewing ChatGPT usage in LLM Usage.';
     Exit;
   end;
 

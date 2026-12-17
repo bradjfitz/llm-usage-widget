@@ -8,6 +8,8 @@ public sealed partial class UsageViewModel
     public ObservableCollection<ClaudeLimitDisplay> ClaudeLimits { get; } = [];
     private string claudeStatus = "Connecting to Claude…";
     private string claudeCompact = "—";
+    private string claudeTrayText = "Claude: connecting...";
+    public string ClaudeTrayText => claudeTrayText;
     private DateTimeOffset nextClaudeRefresh;
     private DateTimeOffset? claudeUpdated;
     private bool claudeRefreshing;
@@ -57,6 +59,8 @@ public sealed partial class UsageViewModel
             foreach (var limit in limits.Where(limit => limit.Name != "Weekly"))
                 ClaudeLimits.Add(new(limit.Name, $"{limit.Remaining:0.#}% left",
                     limit.Reset is { } reset ? $"Resets {reset.ToLocalTime():MMM d, h:mm tt}" : "Reset time unavailable"));
+            claudeTrayText = limits.Count == 0 ? "Claude: no limits reported" : "Claude: " + string.Join(", ",
+                limits.Take(2).Select(limit => $"{(limit.Name.Contains("5h") ? "5h" : limit.Name == "Weekly" ? "weekly" : limit.Name)} {100-limit.Remaining:0.#}%")) + " used";
             claudeUpdated = DateTimeOffset.Now;
             claudeStatus = limits.Count == 0 ? "No Claude usage limits returned."
                 : $"Updated {claudeUpdated:h:mm tt} · refreshes every {AppSettings.ClaudeRefreshMinutes} minutes";
@@ -65,6 +69,7 @@ public sealed partial class UsageViewModel
         }
         catch (Exception error)
         {
+            claudeTrayText = "Claude: unavailable" + (claudeUpdated is not null ? " (stale)" : "");
             claudeStatus = error is InvalidOperationException ? error.Message : "Could not read Claude usage. Retrying automatically.";
             if (claudeUpdated is { } updated) claudeStatus = $"Stale since {updated:h:mm tt}. " + claudeStatus;
             claudeCompact = "—" + (claudeUpdated is not null ? " !" : "");
@@ -72,7 +77,7 @@ public sealed partial class UsageViewModel
         finally
         {
             claudeRefreshing = false;
-            NotifyDashboard(nameof(ClaudeStatus), nameof(ClaudeCompact), nameof(ClaudeTooltip),
+            NotifyDashboard(nameof(TrayText), nameof(WidgetToolTip), nameof(ClaudeTrayText), nameof(ClaudeStatus), nameof(ClaudeCompact), nameof(ClaudeTooltip),
                 nameof(ClaudeWeeklyPercentage), nameof(ClaudeWeeklyReset), nameof(ClaudeWeeklySlices));
         }
     }

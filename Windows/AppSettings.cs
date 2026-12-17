@@ -8,7 +8,7 @@ internal static class AppSettings
     private const string SettingsPath = @"Software\asetho\ChatGPT Usage";
     private const string RunPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string StartupApprovalPath = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
-    private const string StartupName = "ChatGPT Usage";
+    private const string StartupName = "LLM Usage";
 
     public static bool AutoUpdateCodex
     {
