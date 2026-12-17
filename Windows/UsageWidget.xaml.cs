@@ -13,7 +13,7 @@ namespace ChatGPTUsage.Windows;
 
 public partial class UsageWidget : Window
 {
-    private const double ScreenMargin = 12;
+    private readonly DispatcherTimer overlayTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     private const string PositionRegistryPath = @"Software\asetho\ChatGPT Usage";
     private const string LeftRegistryValue = "WidgetLeft";
     private const string TopRegistryValue = "WidgetTop";
@@ -31,14 +31,18 @@ public partial class UsageWidget : Window
         DataContext = usage;
         this.openUsage = openUsage;
 
-        Loaded += (_, _) => QueuePositionUpdate();
+        SourceInitialized += (_, _) =>
+        {
+            var handle = new WindowInteropHelper(this).Handle;
+            _ = SetWindowLong(handle, -20, GetWindowLong(handle, -20) | 0x08000000 | 0x00000080);
+            HwndSource.FromHwnd(handle)?.AddHook(OverlayWindowHook);
+        };
+        Loaded += (_, _) => { QueuePositionUpdate(); overlayTimer.Start(); };
+        overlayTimer.Tick += (_, _) => RaiseOverlay();
+        Closed += (_, _) => overlayTimer.Stop();
         SizeChanged += (_, _) => QueuePositionUpdate();
         DpiChanged += (_, _) => QueuePositionUpdate();
-        Closed += (_, _) =>
-        {
-            FinishNotificationRecovery(restorePosition: false);
-            SystemParameters.StaticPropertyChanged -= SystemParameters_StaticPropertyChanged;
-        };
+        Closed += (_, _) => SystemParameters.StaticPropertyChanged -= SystemParameters_StaticPropertyChanged;
         SystemParameters.StaticPropertyChanged += SystemParameters_StaticPropertyChanged;
     }
 
@@ -47,7 +51,10 @@ public partial class UsageWidget : Window
         Show();
         UpdateLayout();
 
-        hasCustomPosition = TryLoadPosition(out var savedPosition);
+        using var placementKey = Registry.CurrentUser.CreateSubKey(PositionRegistryPath);
+        var migrateToTaskbar = placementKey.GetValue("TaskbarOverlayVersion") is not int;
+        hasCustomPosition = TryLoadPosition(out var savedPosition) && !migrateToTaskbar;
+        placementKey.SetValue("TaskbarOverlayVersion", 1);
         if (hasCustomPosition)
         {
             hasCustomPosition = RestorePosition(savedPosition);
@@ -58,7 +65,6 @@ public partial class UsageWidget : Window
 
     public void ResetPosition()
     {
-        FinishNotificationRecovery(restorePosition: false);
         hasCustomPosition = false;
         ClearSavedPosition();
         QueuePositionUpdate();
@@ -97,7 +103,6 @@ public partial class UsageWidget : Window
             ReleaseMouseCapture();
         }
 
-        FinishNotificationRecovery(restorePosition: false);
         isDragging = true;
         try
         {
@@ -146,14 +151,13 @@ public partial class UsageWidget : Window
             or nameof(SystemParameters.VirtualScreenLeft)
             or nameof(SystemParameters.VirtualScreenTop))
         {
-            FinishNotificationRecovery(restorePosition: true);
             QueuePositionUpdate();
         }
     }
 
     private void QueuePositionUpdate()
     {
-        if (!IsLoaded || isDragging || positionQueued || notificationRecoveryPosition is not null)
+        if (!IsLoaded || isDragging || positionQueued)
         {
             return;
         }
@@ -162,8 +166,6 @@ public partial class UsageWidget : Window
         _ = Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
         {
             positionQueued = false;
-            if (notificationRecoveryPosition is not null) return;
-
             if (hasCustomPosition)
             {
                 KeepCustomPositionOnScreen();
@@ -183,8 +185,13 @@ public partial class UsageWidget : Window
         var workArea = CurrentMonitorWorkArea();
         var width = ActualWidth > 0 ? ActualWidth : MinWidth;
         var height = ActualHeight > 0 ? ActualHeight : Height;
-        Left = workArea.Right - width - ScreenMargin;
-        Top = workArea.Bottom - height - ScreenMargin;
+        var screen = CurrentMonitorWorkArea(includeTaskbar: true);
+        var position = WidgetPlacement.OnTaskbar(screen.Left, screen.Top, screen.Right, screen.Bottom,
+            workArea.Left, workArea.Top, workArea.Right, workArea.Bottom, width, height);
+        Left = position.X;
+        Top = position.Y;
+        SaveCurrentPosition();
+        RaiseOverlay();
     }
 
     private void MoveToPrimaryMonitor()
@@ -210,17 +217,18 @@ public partial class UsageWidget : Window
 
     private void KeepCustomPositionOnScreen()
     {
-        var workArea = CurrentMonitorWorkArea();
+        var workArea = CurrentMonitorWorkArea(includeTaskbar: true);
         var width = ActualWidth > 0 ? ActualWidth : MinWidth;
         var height = ActualHeight > 0 ? ActualHeight : Height;
         Left = Math.Clamp(Left, workArea.Left, Math.Max(workArea.Left, workArea.Right - width));
         Top = Math.Clamp(Top, workArea.Top, Math.Max(workArea.Top, workArea.Bottom - height));
     }
 
-    private Rect CurrentMonitorWorkArea()
+    private Rect CurrentMonitorWorkArea(bool includeTaskbar = false)
     {
         var handle = new WindowInteropHelper(this).Handle;
-        var workingArea = Forms.Screen.FromHandle(handle).WorkingArea;
+        var monitor = Forms.Screen.FromHandle(handle);
+        var workingArea = includeTaskbar ? monitor.Bounds : monitor.WorkingArea;
         var transform = PresentationSource.FromVisual(this)?.CompositionTarget?.TransformFromDevice
             ?? Matrix.Identity;
         var topLeft = transform.Transform(new Point(workingArea.Left, workingArea.Top));
@@ -306,6 +314,25 @@ public partial class UsageWidget : Window
             // Resetting the in-memory position still works if registry access is unavailable.
         }
     }
+
+    private void RaiseOverlay()
+    {
+        if (!IsVisible || isDragging || IsMouseCaptured) return;
+        var handle = new WindowInteropHelper(this).Handle;
+        if (handle != IntPtr.Zero)
+            _ = SetWindowPos(handle, new IntPtr(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
+    }
+
+    private static IntPtr OverlayWindowHook(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (message == 0x0021) { handled = true; return new IntPtr(3); }
+        return IntPtr.Zero;
+    }
+
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongW")]
+    private static extern int GetWindowLong(IntPtr hwnd, int index);
+    [DllImport("user32.dll", EntryPoint = "SetWindowLongW")]
+    private static extern int SetWindowLong(IntPtr hwnd, int index, int value);
 
     [DllImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]

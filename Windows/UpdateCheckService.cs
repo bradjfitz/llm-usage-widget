@@ -33,25 +33,10 @@ internal static class UpdateCheckService
 
     public static string CurrentVersionText => FormatVersion(CurrentVersion);
 
-    public static async Task<AvailableUpdateInfo?> FetchAvailableUpdateAsync(
-        Version currentVersion,
-        CancellationToken cancellationToken = default)
-    {
-        using var request = new HttpRequestMessage(HttpMethod.Get, LatestReleaseUri);
-        request.Headers.Accept.ParseAdd("application/vnd.github+json");
-        request.Headers.TryAddWithoutValidation("X-GitHub-Api-Version", "2026-03-10");
-        request.Headers.UserAgent.ParseAdd($"asetho-ChatGPT-Usage/{FormatVersion(currentVersion)}");
-
-        using var response = await Client.SendAsync(request, cancellationToken);
-        response.EnsureSuccessStatusCode();
-
-        await using var body = await response.Content.ReadAsStreamAsync(cancellationToken);
-        var release = await JsonSerializer.DeserializeAsync<GitHubRelease>(
-            body,
-            cancellationToken: cancellationToken);
-
-        return AvailableUpdate(release, currentVersion);
-    }
+    // No upstream network requests or installer downloads in this independent fork.
+    public static Task<AvailableUpdateInfo?> FetchAvailableUpdateAsync(
+        Version currentVersion, CancellationToken cancellationToken = default) =>
+        Task.FromResult<AvailableUpdateInfo?>(null);
 
     internal static AvailableUpdateInfo? AvailableUpdate(
         GitHubRelease? release,

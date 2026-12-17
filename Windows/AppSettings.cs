@@ -18,9 +18,14 @@ internal static class AppSettings
 
     public static bool AutoUpdateApp
     {
-        get => Read("AutoUpdateApp") is 1;
-        set => Write("AutoUpdateApp", value ? 1 : 0);
+        get => false; // This fork never installs upstream releases.
+        set => Write("AutoUpdateApp", 0);
     }
+
+    public static int WidgetFontPoints { get => Read("WidgetFontPoints") is int n ? Math.Clamp(n, 8, 18) : 10; set => Write("WidgetFontPoints", Math.Clamp(value, 8, 18)); }
+    public static int WidgetLogoSize { get => Read("WidgetLogoSize") is int n ? Math.Clamp(n, 12, 32) : 20; set => Write("WidgetLogoSize", Math.Clamp(value, 12, 32)); }
+    public static bool ShowClaudeChart { get => Read("ShowClaudeChart") is not 0; set => Write("ShowClaudeChart", value ? 1 : 0); }
+    public static int ClaudeRefreshMinutes { get => Read("ClaudeRefreshMinutes") is int n ? Math.Clamp(n, 5, 30) : 5; set => Write("ClaudeRefreshMinutes", Math.Clamp(value, 5, 30)); }
 
     public static bool Uses24HourTime
     {

@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:ChatGPTUsage.Windows"
-        Title="ChatGPT Usage Settings" Width="380" SizeToContent="Height" ResizeMode="CanMinimize"
+        Title="LLM Usage Settings" Width="380" SizeToContent="Height" ResizeMode="CanMinimize"
         WindowStartupLocation="CenterScreen" Background="#14171D" Loaded="Window_Loaded" SizeChanged="Window_SizeChanged">
     <Window.Resources>
         <Style x:Key="SectionHeading" TargetType="TextBlock">
@@ -34,15 +34,11 @@
                     <ComboBoxItem Content="24-hour" />
                 </ComboBox>
             </Grid>
-            <Grid Margin="0,7,0,0">
-                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" SharedSizeGroup="PreferenceLabel" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                <TextBlock Text="Weekly percentage" Foreground="#E6E8EE" VerticalAlignment="Center" Margin="0,0,12,0" />
-                <ComboBox Grid.Column="1" x:Name="WeeklyPercentageChooser" Width="97" HorizontalAlignment="Left" AutomationProperties.Name="Weekly percentage"
-                          SelectionChanged="WeeklyPercentage_Changed">
-                    <ComboBoxItem Content="Left" />
-                    <ComboBoxItem Content="Used" />
-                </ComboBox>
-            </Grid>
+            <TextBlock Text="Taskbar font size (points)" Foreground="#E6E8EE" Margin="0,12,0,4" />
+            <DockPanel><TextBlock x:Name="FontValue" DockPanel.Dock="Right" Foreground="#E6E8EE" Width="35" /><Slider x:Name="FontSizeSlider" Minimum="8" Maximum="18" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="Appearance_Changed" AutomationProperties.Name="Taskbar font size in points" /></DockPanel>
+            <TextBlock Text="Logo size (display pixels)" Foreground="#E6E8EE" Margin="0,8,0,4" />
+            <DockPanel><TextBlock x:Name="LogoValue" DockPanel.Dock="Right" Foreground="#E6E8EE" Width="35" /><Slider x:Name="LogoSizeSlider" Minimum="12" Maximum="32" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="Appearance_Changed" AutomationProperties.Name="Logo size" /></DockPanel>
+            <TextBlock Text="Changes apply immediately and are saved. Limits display percentage used." Foreground="#B4B8C0" TextWrapping="Wrap" Margin="0,6,0,0" />
             <Grid Margin="0,7,0,0">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" SharedSizeGroup="PreferenceLabel" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                 <TextBlock Text="Accent color" Foreground="#E6E8EE" VerticalAlignment="Center" Margin="0,0,12,0" />
@@ -57,7 +53,15 @@
             </Grid>
             <TextBlock x:Name="PreferenceError" Visibility="Collapsed" TextWrapping="Wrap" FontSize="12" Foreground="#E9B267" Margin="0,6,0,0" />
             <Separator Background="#414650" Margin="0,14,0,12" />
-            <TextBlock Text="Codex CLI" Style="{StaticResource SectionHeading}" />
+            <TextBlock Text="Claude" Style="{StaticResource SectionHeading}" />
+            <TextBlock Text="{Binding ClaudeStatus}" Foreground="#B4B8C0" TextWrapping="Wrap" />
+            <CheckBox x:Name="ClaudeChartCheckBox" Content="Show daily allowance consumed chart" Foreground="#E6E8EE" Margin="0,8,0,6" Click="ClaudeSettings_Click" />
+            <TextBlock Text="Refresh interval (minutes, minimum 5)" Foreground="#E6E8EE" />
+            <DockPanel><TextBlock x:Name="RefreshValue" DockPanel.Dock="Right" Foreground="#E6E8EE" Width="35" /><Slider x:Name="ClaudeRefreshSlider" Minimum="5" Maximum="30" TickFrequency="5" IsSnapToTickEnabled="True" ValueChanged="ClaudeRefresh_Changed" AutomationProperties.Name="Claude refresh minutes" /></DockPanel>
+            <WrapPanel Margin="0,8,0,6"><Button Content="Refresh Claude" Click="RefreshClaude_Click" Padding="8,4" Margin="0,0,8,0" /><Button Content="Open Claude usage" Click="OpenClaude_Click" Padding="8,4" /></WrapPanel>
+            <TextBlock Text="Uses your local Claude Code sign-in. To reconnect, run claude auth login in a terminal. The chart measures allowance points, not tokens." Foreground="#B4B8C0" TextWrapping="Wrap" />
+            <Separator Background="#414650" Margin="0,14,0,12" />
+            <TextBlock Text="ChatGPT / Codex" Style="{StaticResource SectionHeading}" />
             <Button Content="Sign in with ChatGPT" Click="SignInToCodex_Click" IsEnabled="{Binding CanSignInToCodex}"
                     Visibility="{Binding CodexSignInVisibility}" HorizontalAlignment="Left" Margin="0,0,0,8"
                     Padding="9,5" Background="#2563A6" Foreground="White" />
@@ -95,43 +99,12 @@
                 </StackPanel>
             </Expander>
             <Separator Background="#414650" Margin="0,14,0,12" />
-            <TextBlock Text="Updates &amp; About" Style="{StaticResource SectionHeading}" />
-            <Grid>
-                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                <Image Source="/ChatGPTUsage.Windows;component/Assets/ChatGPTUsage-small.png" Width="40" Height="40" Stretch="Uniform" Margin="0,0,10,0" />
-                <StackPanel Grid.Column="1">
-                    <TextBlock Text="ChatGPT Usage" FontSize="14" FontWeight="SemiBold" Foreground="#F0F1F4" />
-                    <TextBlock x:Name="VersionText" FontSize="12" Foreground="#B4B8C0" Margin="0,3,0,0" />
-                    <TextBlock Text="© 2026 asetho™" FontSize="12" Foreground="#858B96" Margin="0,3,0,0" />
-                </StackPanel>
-                <Button Grid.Column="2" Click="OpenGitHub_Click" Width="32" Height="32" Padding="6" Background="Transparent"
-                        BorderThickness="0" Foreground="#F0F1F4" Cursor="Hand" ToolTip="Open ChatGPT Usage on GitHub"
-                        AutomationProperties.Name="Open ChatGPT Usage on GitHub">
-                    <local:SymbolIcon Kind="GitHub" Width="20" Height="20" Foreground="#F0F1F4" />
-                </Button>
-            </Grid>
-            <CheckBox x:Name="AutoUpdateAppCheckBox" Content="Automatically update ChatGPT Usage" Foreground="#E6E8EE" Margin="0,8,0,0"
-                      Click="AutoUpdateApp_Click" />
-            <TextBlock Text="{Binding UpdateCheckStatus}" Visibility="{Binding UpdateCheckStatusVisibility}"
-                       FontSize="12" Foreground="#B4B8C0" TextWrapping="Wrap" Margin="0,10,0,0" />
-            <StackPanel Orientation="Horizontal" Visibility="{Binding UpdateAvailableVisibility}" Margin="0,8,0,0">
-                <Button Content="Update now" Visibility="{Binding InstallUpdateVisibility}" IsEnabled="{Binding CanInstallUpdate}"
-                        Click="InstallUpdate_Click" Padding="7,4" Background="#2563A6" Foreground="White" Margin="0,0,8,0" />
-                <Button Content="{Binding UpdateReleaseTitle}" Click="OpenUpdate_Click" Padding="0,4" Background="Transparent" BorderThickness="0" Foreground="#60A5FA" />
-            </StackPanel>
-            <TextBlock Text="{Binding UpdateInstallStatus}" Visibility="{Binding UpdateProgressVisibility}" TextWrapping="Wrap" Foreground="#B4B8C0" FontSize="12" Margin="0,8,0,0" />
-            <TextBlock Text="{Binding UpdateInstallError}" Visibility="{Binding UpdateInstallErrorVisibility}" TextWrapping="Wrap" Foreground="#E9B267" FontSize="12" Margin="0,8,0,0" />
-            <Grid Margin="0,10,0,0">
-                <Button Click="CheckForUpdates_Click" IsEnabled="{Binding CanCheckForUpdates}" Padding="8,6" HorizontalAlignment="Left"
-                        Background="#252A33" Foreground="#F0F1F4" AutomationProperties.Name="Check for Updates"
-                        AutomationProperties.HelpText="{Binding UpdateCheckAccessibilityStatus}">
-                    <StackPanel Orientation="Horizontal">
-                        <local:UpdateCheckIcon IsChecking="{Binding IsCheckingForUpdates}" IsUpToDate="{Binding IsUpToDate}" Margin="0,0,7,0" />
-                        <TextBlock Text="Check for Updates" VerticalAlignment="Center" />
-                    </StackPanel>
-                </Button>
-                <Button Content="Done" Click="Done_Click" Padding="12,6" HorizontalAlignment="Right" IsCancel="True" Background="#252A33" Foreground="#F0F1F4" />
-            </Grid>
+            <TextBlock Text="About LLM Usage" Style="{StaticResource SectionHeading}" />
+            <TextBlock x:Name="VersionText" Foreground="#E6E8EE" />
+            <TextBlock Text="Independent Windows fork. Automatic app updates are disabled; upstream releases cannot replace this version." Foreground="#B4B8C0" TextWrapping="Wrap" Margin="0,8,0,8" />
+            <TextBlock Text="Derived from asetho/ChatGPT-Usage (MIT). Original copyright and license retained." Foreground="#858B96" TextWrapping="Wrap" />
+            <Button Content="Open llm-usage-widget on GitHub" Click="OpenGitHub_Click" Padding="8,6" Margin="0,10,0,0" />
+            <Button Content="Done" Click="Done_Click" Padding="12,6" HorizontalAlignment="Right" IsCancel="True" Margin="0,10,0,0" />
         </StackPanel>
         </ScrollViewer>
     </Border>

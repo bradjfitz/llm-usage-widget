@@ -15,12 +15,15 @@ public sealed partial class UsageViewModel
     private DateTimeOffset? lastHistoryRefresh;
     private DateTimeOffset? savedHistoryAt;
     private RateLimitWindow? WeeklyWindow => lastSnapshot?.CodexRateLimits.WeeklyWindow;
-    private int? RemainingPercentage => WeeklyWindow is { } window ? DashboardUsage.Remaining(window.UsedPercent) : null;
+    private IndividualUsageLimit? IndividualLimit => lastSnapshot?.CodexRateLimits.IndividualLimit;
+    private int? RemainingPercentage => IndividualLimit is { } individual ? individual.Percentage
+        : WeeklyWindow is { } window ? DashboardUsage.Remaining(window.UsedPercent) : null;
+    public string AllowanceHeading => IndividualLimit is not null ? "allowance" : "weekly";
 
     public string Plan => lastSnapshot?.CodexRateLimits.PlanType?.Replace('_', ' ').ToLowerInvariant() ?? "";
     public string DisplayPercentage => RemainingPercentage is int remaining
         ? (AppSettings.ShowsWeeklyUsageUsed ? 100 - remaining : remaining).ToString(Invariant) : "—";
-    public string PercentSuffix => WeeklyWindow is null ? "" : AppSettings.ShowsWeeklyUsageUsed ? " % used" : " % left";
+    public string PercentSuffix => RemainingPercentage is null ? "" : AppSettings.ShowsWeeklyUsageUsed ? " % used" : " % left";
     public Visibility WeeklyVisibility => VisibleWhen(lastSnapshot is not null);
     public IReadOnlyList<DashboardSlice> WeeklySlices => RemainingPercentage is int remaining
         ? [new((AppSettings.ShowsWeeklyUsageUsed ? 100 - remaining : remaining) / 100d, 1)] : [];
@@ -42,7 +45,7 @@ public sealed partial class UsageViewModel
     {
         get
         {
-            if (IsStale || WeeklyDate is not { } reset || lastSuccessfulRefresh is not { } fetchedAt ||
+            if (IndividualLimit is not null || IsStale || WeeklyDate is not { } reset || lastSuccessfulRefresh is not { } fetchedAt ||
                 RemainingPercentage is not int remaining) return "";
             var estimate = DashboardUsage.ProjectedExhaustion(remaining, reset, fetchedAt, TimeSpan.FromDays(7));
             return estimate is { } date && date > DateTimeOffset.Now
@@ -61,17 +64,15 @@ public sealed partial class UsageViewModel
     public Visibility LoadingVisibility => VisibleWhen(isRefreshing && lastSnapshot is null && ErrorMessage.Length == 0);
     public Visibility EmptyVisibility => VisibleWhen(!isRefreshing && lastSnapshot is null && ErrorMessage.Length == 0);
     public Visibility ActivityVisibility => VisibleWhen(lastSnapshot is not null || localHistory is not null);
-    private DateOnly ActivityDate => localHistory?.Days.LastOrDefault()?.Date ?? DateOnly.FromDateTime(DateTime.Now);
+    private DateOnly ActivityDate => DateOnly.FromDateTime(DateTime.Now);
+    private Dictionary<DateOnly, long> AccountDays => AccountTokenDay.Read(lastSnapshot?.AccountUsage?.DailyUsageBuckets);
     private bool IsActivityToday => ActivityDate == DateOnly.FromDateTime(DateTime.Now);
     public string ActivityHeading => IsActivityToday ? "today" : "activity";
     public string TodayDate => $"{DashboardUsage.DayLabel(ActivityDate.ToDateTime(TimeOnly.MinValue))}, {ActivityDate.ToString("MMM d", Invariant).ToLowerInvariant()}";
 
-    public string LocalHistorySource => savedHistoryAt is { } saved ? $"Saved · updated {AgeText(saved)}"
-        : !hasLoadedLocalHistory ? "Reading local Codex logs…"
-        : localHistory is null ? "No local Codex activity"
-        : localHistory.IsPartial ? "Partial local activity" : "";
-    public Visibility LocalHistorySourceVisibility => VisibleWhen(LocalHistorySource.Length != 0);
-    public string TodayTokens => DashboardUsage.TokenCount(localHistory?.Today?.Tokens);
+    public string LocalHistorySource => "Account-reported tokens · product coverage not specified; reporting may lag";
+    public Visibility LocalHistorySourceVisibility => Visibility.Visible;
+    public string TodayTokens => DashboardUsage.TokenCount(AccountDays.TryGetValue(ActivityDate, out var tokens) ? tokens : null);
     public string RequestLabel => localHistory?.IsPartial == true ? "recent requests" : "requests";
     public string TodayRequests => localHistory?.Today?.Requests.ToString("N0") ?? "—";
     public string TodayCost => localHistory is { IsPartial: false, Today.EstimatedCost: { } estimate }
@@ -109,7 +110,8 @@ public sealed partial class UsageViewModel
         ApplyTimeFormat();
     }
 
-    private DateTimeOffset? WeeklyDate => DashboardUsage.LocalResetTime(WeeklyWindow?.ResetsAt);
+    private DateTimeOffset? WeeklyDate => DashboardUsage.LocalResetTime(
+        IndividualLimit is { } individual ? individual.ResetsAt : WeeklyWindow?.ResetsAt);
     private static string ShortTime(DateTimeOffset date) =>
         $"{DashboardUsage.DayLabel(date)} {DashboardUsage.Clock(date, AppSettings.Uses24HourTime)}";
     private static Visibility VisibleWhen(bool value) => value ? Visibility.Visible : Visibility.Collapsed;
@@ -172,6 +174,7 @@ public sealed partial class UsageViewModel
 
     private void ApplyDashboardSnapshot()
     {
+        UpdateChatGptUsedLimits();
         var models = localHistory?.Today?.Models ?? [];
         var total = models.Sum(model => (double)model.Tokens);
         Models = models.Select((model, index) =>
@@ -182,26 +185,22 @@ public sealed partial class UsageViewModel
         }).ToArray();
         ModelSlices = Models.Select(model => new DashboardSlice(model.Share, model.Opacity)).ToArray();
 
-        if (localHistory is { Days: { Count: > 0 } week })
-        {
-            var today = DateOnly.FromDateTime(DateTime.Today);
-            var peak = Math.Max(1, week.Max(day => day.Tokens.GetValueOrDefault()));
-            Days = week.Select(day => new DashboardDay(
-                DashboardUsage.DayLabel(day.Date.ToDateTime(TimeOnly.MinValue))[..1],
-                DashboardUsage.TokenCount(day.Tokens),
-                $"{day.Date:MMM d}: {(day.Tokens is null ? "Unavailable" : $"{DashboardUsage.TokenCount(day.Tokens)} tokens")}",
-                day.Tokens is > 0 ? Math.Max(1, (int)Math.Round(32d * day.Tokens.Value / peak, MidpointRounding.AwayFromZero)) : 0,
-                day.Date == today)).ToArray();
-            var sevenDayTokens = week.Aggregate(0L, (sum, day) => sum + Math.Min(day.Tokens.GetValueOrDefault(), long.MaxValue - sum));
-            SevenDayTotal = DashboardUsage.TokenCount(week.Any(day => day.Tokens.HasValue) ? sevenDayTokens : null);
-        }
-        else
-        {
-            Days = [];
-            SevenDayTotal = "—";
-        }
-
-        NotifyDashboard(nameof(Plan), nameof(DisplayPercentage), nameof(PercentSuffix), nameof(WeeklyVisibility),
+        var accountDays = AccountDays;
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var dates = Enumerable.Range(0, 7).Select(i => today.AddDays(i - 6)).ToArray();
+        var peak = Math.Max(1L, dates.Max(date => accountDays.GetValueOrDefault(date)));
+        Days = dates.Select(date => {
+            long? tokens = accountDays.TryGetValue(date, out var count) ? count : null;
+            return new DashboardDay(DashboardUsage.DayLabel(date.ToDateTime(TimeOnly.MinValue))[..1],
+                DashboardUsage.TokenCount(tokens),
+                $"{date:MMM d}: {(tokens is null ? "Not reported" : $"{tokens:N0} account-reported tokens")}",
+                tokens is > 0 ? Math.Max(1, (int)Math.Round(32d * tokens.Value / peak)) : 0, date == today);
+        }).ToArray();
+        var totalReported = dates.Where(accountDays.ContainsKey).Aggregate(0L,
+            (sum, date) => sum + Math.Min(accountDays[date], long.MaxValue - sum));
+        SevenDayTotal = accountDays.Count == 0 ? "—" : DashboardUsage.TokenCount(totalReported)
+            + (dates.All(accountDays.ContainsKey) ? "" : " (partial)");
+        NotifyDashboard(nameof(AllowanceHeading), nameof(Plan), nameof(DisplayPercentage), nameof(PercentSuffix), nameof(WeeklyVisibility),
             nameof(WeeklySlices), nameof(ResetSummaryVisibility), nameof(ActivityVisibility), nameof(ActivityHeading), nameof(TodayDate),
             nameof(LocalHistorySource), nameof(LocalHistorySourceVisibility), nameof(TodayTokens), nameof(RequestLabel), nameof(TodayRequests), nameof(TodayCost), nameof(TodayModel),
             nameof(ActivityPeriod), nameof(Models), nameof(ModelSlices), nameof(ModelVisibility), nameof(Days),

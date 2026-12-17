@@ -39,10 +39,15 @@ public partial class SettingsWindow : Window
     private void ReloadSettings()
     {
         isLoadingSettings = true;
-        AutoUpdateAppCheckBox.IsChecked = AppSettings.AutoUpdateApp;
+        FontSizeSlider.Value = AppSettings.WidgetFontPoints;
+        LogoSizeSlider.Value = AppSettings.WidgetLogoSize;
+        FontValue.Text = $"{AppSettings.WidgetFontPoints}";
+        LogoValue.Text = $"{AppSettings.WidgetLogoSize}";
+        ClaudeChartCheckBox.IsChecked = AppSettings.ShowClaudeChart;
+        ClaudeRefreshSlider.Value = AppSettings.ClaudeRefreshMinutes;
+        RefreshValue.Text = $"{AppSettings.ClaudeRefreshMinutes}";
         AutoUpdateCodexCheckBox.IsChecked = AppSettings.AutoUpdateCodex;
         TimeFormatChooser.SelectedIndex = AppSettings.Uses24HourTime ? 1 : 0;
-        WeeklyPercentageChooser.SelectedIndex = AppSettings.ShowsWeeklyUsageUsed ? 1 : 0;
         isLoadingSettings = false;
         LoginError.Visibility = StartupSettingsButton.Visibility = Visibility.Collapsed;
         try
@@ -50,7 +55,7 @@ public partial class SettingsWindow : Window
             LaunchAtLoginCheckBox.IsChecked = AppSettings.LaunchAtLogin;
             if (AppSettings.LaunchAtLogin && AppSettings.StartupDisabledByWindows)
             {
-                LoginError.Text = "Allow ChatGPT Usage in Windows Startup Settings to finish enabling launch at login.";
+                LoginError.Text = "Allow LLM Usage in Windows Startup Settings to finish enabling launch at login.";
                 LoginError.Visibility = StartupSettingsButton.Visibility = Visibility.Visible;
             }
         }
@@ -108,9 +113,6 @@ public partial class SettingsWindow : Window
         }
     }
 
-    private void AutoUpdateApp_Click(object sender, RoutedEventArgs e) =>
-        SavePreference(() => AppSettings.AutoUpdateApp = AutoUpdateAppCheckBox.IsChecked == true);
-
     private void AutoUpdateCodex_Click(object sender, RoutedEventArgs e) =>
         SavePreference(() => AppSettings.AutoUpdateCodex = AutoUpdateCodexCheckBox.IsChecked == true);
 
@@ -121,12 +123,6 @@ public partial class SettingsWindow : Window
         usage.ApplyTimeFormat();
     }
 
-    private void WeeklyPercentage_Changed(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
-    {
-        if (isLoadingSettings || DataContext is not UsageViewModel usage) return;
-        SavePreference(() => AppSettings.ShowsWeeklyUsageUsed = WeeklyPercentageChooser.SelectedIndex == 1);
-        usage.ApplyDashboardPreferences();
-    }
 
     private void ChooseAccent_Click(object sender, RoutedEventArgs e)
     {
@@ -165,7 +161,7 @@ public partial class SettingsWindow : Window
     }
 
     private void OpenGitHub_Click(object sender, RoutedEventArgs e) =>
-        ExternalLinkLauncher.TryOpen("https://github.com/asetho/ChatGPT-Usage");
+        ExternalLinkLauncher.TryOpen("https://github.com/bradjfitz/llm-usage-widget");
 
     private async void CheckForUpdates_Click(object sender, RoutedEventArgs e) =>
         await ((UsageViewModel)DataContext).CheckForUpdatesManuallyAsync();
@@ -180,6 +176,27 @@ public partial class SettingsWindow : Window
     {
         if (((UsageViewModel)DataContext).UpdateUrl is { } url) ExternalLinkLauncher.TryOpen(url);
     }
+
+    private void Appearance_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (isLoadingSettings || DataContext is not UsageViewModel usage) return;
+        SavePreference(() => { AppSettings.WidgetFontPoints = (int)FontSizeSlider.Value; AppSettings.WidgetLogoSize = (int)LogoSizeSlider.Value; });
+        FontValue.Text = $"{AppSettings.WidgetFontPoints}"; LogoValue.Text = $"{AppSettings.WidgetLogoSize}";
+        usage.ApplyAppearancePreferences();
+    }
+    private void ClaudeSettings_Click(object sender, RoutedEventArgs e)
+    {
+        SavePreference(() => AppSettings.ShowClaudeChart = ClaudeChartCheckBox.IsChecked == true);
+        ((UsageViewModel)DataContext).ApplyAppearancePreferences();
+    }
+    private void ClaudeRefresh_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (isLoadingSettings || DataContext is not UsageViewModel) return;
+        SavePreference(() => AppSettings.ClaudeRefreshMinutes = (int)ClaudeRefreshSlider.Value);
+        RefreshValue.Text = $"{AppSettings.ClaudeRefreshMinutes}";
+    }
+    private async void RefreshClaude_Click(object sender, RoutedEventArgs e) => await ((UsageViewModel)DataContext).RefreshClaudeNowAsync();
+    private void OpenClaude_Click(object sender, RoutedEventArgs e) => ExternalLinkLauncher.TryOpen("https://claude.ai/settings/usage");
 
     private void Done_Click(object sender, RoutedEventArgs e) => Close();
 }

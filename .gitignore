@@ -12,3 +12,14 @@ Windows/dist/
 ChatGPTUsage-*.dmg
 *.xcuserstate
 xcuserdata/
+
+# Private runtime data and local development artifacts
+.env*
+.credentials.json
+auth.json
+*usage-response.json
+*display-fixture.json
+Cache/
+ClaudeHistory/
+ChatGptHistory/
+*.log

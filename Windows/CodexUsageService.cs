@@ -179,7 +179,7 @@ internal static class CodexUsageService
         if (limitsById is null || limitsById.Count == 0)
             limitsById = new() { [response.RateLimits.LimitId ?? "codex"] = response.RateLimits };
         return new UsageSnapshot(response.RateLimits, limitsById, response.RateLimitResetCredits,
-            accountUsage, response.OrdinaryUsageAllowed).RestoreLimitIds();
+            accountUsage, response.OrdinaryUsageAllowed, response.AccountId).RestoreLimitIds();
     }
 
     private static async Task WriteAsync(StreamWriter writer, object message)
@@ -236,6 +236,7 @@ internal sealed class CodexSignInRequiredException()
 
 internal sealed class RateLimitsResponse
 {
+    public string? AccountId { get; init; }
     public bool? OrdinaryUsageAllowed { get; init; }
     public RateLimitSnapshot RateLimits { get; init; } = new();
     public Dictionary<string, RateLimitSnapshot>? RateLimitsByLimitId { get; init; }
@@ -268,6 +269,7 @@ internal sealed class RateLimitSnapshot
     public RateLimitWindow? Primary { get; init; }
     public RateLimitWindow? Secondary { get; init; }
     public CreditsSnapshot? Credits { get; init; }
+    public IndividualUsageLimit? IndividualLimit { get; init; }
 
     [JsonIgnore]
     public string? FallbackLimitId { get; set; }
@@ -301,6 +303,7 @@ internal sealed class RateLimitWindow
 internal sealed class AccountUsageResponse
 {
     public AccountTokenUsageSummary Summary { get; init; } = new();
+    public List<AccountTokenDay>? DailyUsageBuckets { get; init; }
 }
 
 internal sealed class AccountTokenUsageSummary
@@ -314,7 +317,7 @@ internal sealed record UsageSnapshot(
     Dictionary<string, RateLimitSnapshot> RateLimitsById,
     RateLimitResetCreditsSummary? RateLimitResetCredits,
     AccountUsageResponse? AccountUsage,
-    bool? OrdinaryUsageAllowed)
+    bool? OrdinaryUsageAllowed, string? AccountId = null)
 {
     [JsonIgnore]
     public RateLimitSnapshot CodexRateLimits => RateLimitsById.GetValueOrDefault("codex") ?? DefaultRateLimits;

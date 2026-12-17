@@ -133,11 +133,11 @@ public sealed partial class UsageViewModel : INotifyPropertyChanged
         ? Visibility.Collapsed : Visibility.Visible;
     public bool IsStale => lastSuccessfulRefresh is not null &&
         (showingSavedQuota || lastRefreshFailed || DateTimeOffset.Now - lastSuccessfulRefresh >= TimeSpan.FromMinutes(2));
-    public string WidgetRemaining => $"{WeeklyRemaining}{(IsStale ? " !" : "")}";
-    public string TrayText => $"ChatGPT weekly usage: {WeeklyRemaining} remaining{(IsStale ? " (stale)" : "")}";
+    public string WidgetRemaining => $"{(RemainingPercentage is int left ? $"{100-left}%" : "—")}{(IsStale ? " !" : "")}";
+    public string TrayText => $"ChatGPT {AllowanceHeading}: {(RemainingPercentage is int left ? $"{100-left}%" : "—")} used{(IsStale ? " (stale)" : "")}";
     public string WidgetToolTip => $"{TrayText}." +
         (CreditWarningVisibility == Visibility.Visible ? " Included usage unavailable; eligible requests may use credits." : "") +
-        $" {RefreshStatus}. Click to open usage. Drag to move.";
+        $" Resets: {WeeklyResetTooltip}. {RefreshStatus}. Click to open usage. Drag to move.";
     public string CodexVersions => $"Installed: {InstalledCodexVersion}   Latest: {LatestCodexVersion}";
     public Visibility StandaloneCodexOptionsVisibility => isCodexBundled ? Visibility.Collapsed : Visibility.Visible;
     public string CodexUpdateStatus => codexUpdateStatus;
@@ -244,7 +244,7 @@ public sealed partial class UsageViewModel : INotifyPropertyChanged
 
     public async Task<bool> PrepareAvailableUpdateAsync()
     {
-        if (!CanInstallUpdate || availableUpdate is not { } update) return false;
+        if (!AppSettings.AutoUpdateApp || !CanInstallUpdate || availableUpdate is not { } update) return false;
         isInstallingUpdate = true;
         updateInstallError = "";
         NotifyUpdateState();
@@ -515,6 +515,7 @@ public sealed partial class UsageViewModel : INotifyPropertyChanged
     private void AcceptQuota(UsageSnapshot snapshot, DateTimeOffset refreshedAt)
     {
         lastSnapshot = snapshot;
+
         lastSuccessfulRefresh = refreshedAt;
         lastRefreshFailed = false;
         showingSavedQuota = false;
@@ -543,7 +544,7 @@ public sealed partial class UsageViewModel : INotifyPropertyChanged
         var limits = snapshot?.CodexRateLimits;
         creditsMayBeUsed = CreditUseIndicator.MayUseCredits(snapshot?.OrdinaryUsageAllowed,
             limits?.Credits?.HasCredits == true, limits?.Credits?.Unlimited == true, limits?.Credits?.Balance);
-        WeeklyRemaining = Remaining(limits?.WeeklyWindow);
+        WeeklyRemaining = RemainingPercentage is int remaining ? $"{remaining}%" : "—";
         var count = snapshot?.RateLimitResetCredits?.AvailableCount ?? 0;
         var hasResets = count > 0;
         ResetVisibility = hasResets ? Visibility.Visible : Visibility.Collapsed;
@@ -578,7 +579,7 @@ public sealed partial class UsageViewModel : INotifyPropertyChanged
         ApplyDashboardSnapshot();
     }
 
-    private static string Remaining(RateLimitWindow? window) => window is null ? "—" : $"{DashboardUsage.Remaining(window.UsedPercent)}%";
+    private static string Remaining(RateLimitWindow? window) => window is null ? "—" : $"{Math.Clamp(window.UsedPercent, 0, 100)}% used";
 
     private static string ResetDetail(long? timestamp, bool fullDate)
     {

@@ -1,5 +1,5 @@
-#define MyAppName "ChatGPT Usage"
-#define MyAppId "{85D35CB7-34B0-4D09-9E6F-8E4AE03AFAFA}"
+#define MyAppName "LLM Usage"
+#define MyAppId "{ADC32C90-99CF-4EEB-B13C-74DF1F61A604}"
 #ifndef MyAppVersion
   #define MyAppVersion "0.0.0"
 #endif
@@ -19,7 +19,7 @@ AppMutex=Local\ChatGPTUsage.Windows
 ; The official Codex CLI installer creates managed per-user junctions.
 RedirectionGuard=no
 OutputDir=dist
-OutputBaseFilename=ChatGPTUsage-Setup-{#MyAppVersion}
+OutputBaseFilename=LLMUsage-Setup-{#MyAppVersion}
 Compression=lzma2/ultra64
 SolidCompression=yes
 WizardStyle=modern
@@ -40,7 +40,7 @@ Type: files; Name: "{userprograms}\ChatGPT Usage.lnk"
 
 [Registry]
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "ChatGPT Usage"; ValueData: """{app}\{#MyAppExeName}"""; Flags: uninsdeletevalue; Check: ShouldEnableStartup
-Root: HKCU; Subkey: "Software\asetho\ChatGPT Usage"; ValueType: none; Flags: uninsdeletekey
+; Preserve legacy settings shared with existing customized installations.
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "Launch {#MyAppName}"; Flags: nowait postinstall skipifsilent

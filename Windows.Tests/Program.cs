@@ -224,3 +224,48 @@ if (args.Contains("--download-latest"))
     }
     finally { Directory.Delete(temporary, recursive: true); }
 }
+var businessLimit = System.Text.Json.JsonSerializer.Deserialize<IndividualUsageLimit>(
+    """{"remainingPercent":31,"resetsAt":1797724800}""",
+    new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+Check(businessLimit?.Percentage == 31 && businessLimit.ResetsAt == 1797724800, "Business allowance payload was not preserved");
+Check(new IndividualUsageLimit().Percentage is null, "Missing Business percentage must remain unknown");
+Check(new IndividualUsageLimit { RemainingPercent = 0 }.Percentage == 0, "Exhausted Business allowance must show zero");
+Check(new IndividualUsageLimit { RemainingPercent = 150 }.Percentage == 100, "Business percentage must be bounded");
+var accountDays = AccountTokenDay.Read([
+    new() { StartDate = "2026-12-16", Tokens = 100 },
+    new() { StartDate = "2026-12-17", Tokens = 0 },
+    new() { StartDate = "invalid", Tokens = 50 },
+    new() { StartDate = "2026-12-15", Tokens = -1 }]);
+Check(accountDays.Count == 2 && accountDays[new DateOnly(2026,12,17)] == 0, "Account daily buckets did not preserve valid zero or reject invalid data");
+Check(!accountDays.ContainsKey(new DateOnly(2026,12,15)), "Missing or invalid account day became zero");
+Check(AccountTokenDay.Read(null).Count == 0, "Unavailable account data must remain unavailable");
+Console.WriteLine("PASS: Business allowance and account daily token checks");
+var claudeLimits = ClaudeUsageService.Parse("""{"five_hour":{"utilization":25.5,"resets_at":"2026-12-18T01:00:00Z"},"seven_day":{"utilization":100,"resets_at":null},"seven_day_sonnet":null}""");
+Check(claudeLimits.Count == 2 && claudeLimits[0].Remaining == 74.5 && claudeLimits[1].Remaining == 0, "Claude used percent was not converted to remaining");
+Check(claudeLimits[0].Reset?.UtcDateTime.Hour == 1 && claudeLimits[1].Reset is null, "Claude reset parsing failed");
+Check(ClaudeUsageService.Parse("{}").Count == 0, "Missing Claude limits must remain unavailable");
+Console.WriteLine("PASS: Claude usage parsing checks");
+var allowanceHistory = new ClaudeAllowanceHistory();
+var observation = new DateTimeOffset(2026, 12, 17, 12, 0, 0, TimeZoneInfo.Local.GetUtcOffset(new DateTime(2026,12,17)));
+var cycleReset = observation.AddDays(5);
+var dayKey = observation.ToLocalTime().ToString("yyyy-MM-dd");
+allowanceHistory.Record(observation, 20, cycleReset);
+Check(allowanceHistory.Days[dayKey].Consumed == 0 && allowanceHistory.Days[dayKey].Intervals == 0, "First observation counted existing usage");
+allowanceHistory.Record(observation.AddMinutes(5), 22.5, cycleReset);
+Check(allowanceHistory.Days[dayKey].Consumed == 2.5, "Allowance delta incorrect");
+allowanceHistory.Record(observation.AddMinutes(10), 1, cycleReset.AddDays(7));
+Check(allowanceHistory.Days[dayKey].Consumed == 2.5 && allowanceHistory.Days[dayKey].Partial, "Reset counted as consumption");
+allowanceHistory.Record(observation.AddMinutes(40), 2, cycleReset.AddDays(7));
+Check(allowanceHistory.Days[dayKey].Consumed == 3.5, "Same-day gap lost observed delta");
+allowanceHistory.Record(observation.AddDays(1), 7, cycleReset.AddDays(7));
+Check(allowanceHistory.Days[observation.AddDays(1).ToLocalTime().ToString("yyyy-MM-dd")].Consumed == 0, "Cross-midnight gap assigned to wrong day");
+var historyRoundTrip = System.Text.Json.JsonSerializer.Deserialize<ClaudeAllowanceHistory>(System.Text.Json.JsonSerializer.Serialize(allowanceHistory))!;
+Check(historyRoundTrip.LastUsed == 7 && historyRoundTrip.Days[dayKey].Consumed == 3.5, "History did not survive serialization");
+Console.WriteLine("PASS: Claude allowance baseline, deltas, resets, gaps, and persistence");
+var bottomTaskbar = WidgetPlacement.OnTaskbar(0,0,1920,1080,0,0,1920,1032,250,36);
+Check(bottomTaskbar.Y == 1038 && bottomTaskbar.Y + 36 <= 1080, "Widget was not centered inside bottom taskbar");
+var upperTaskbar = WidgetPlacement.OnTaskbar(-1920,0,0,1080,-1920,48,0,1080,250,36);
+Check(upperTaskbar.Y == 6 && upperTaskbar.X >= -1920 && upperTaskbar.X + 250 <= 0, "Top taskbar or secondary monitor placement incorrect");
+var hiddenTaskbar = WidgetPlacement.OnTaskbar(0,0,1280,720,0,0,1280,720,250,36);
+Check(hiddenTaskbar.Y + 36 <= 720, "Auto-hide fallback left screen");
+Console.WriteLine("PASS: taskbar overlay placement");

@@ -55,13 +55,7 @@ public partial class App : System.Windows.Application
                 Dispatcher.Invoke(() => mainWindow.ShowFromNotificationArea());
             }
         };
-        notifyIcon.BalloonTipShown += (_, _) => usageWidget?.PauseNotificationRecovery();
-        notifyIcon.BalloonTipClosed += (_, _) => usageWidget?.RecoverAfterNotification();
-        notifyIcon.BalloonTipClicked += (_, _) => Dispatcher.Invoke(() =>
-        {
-            mainWindow.ShowFromNotificationArea(showCliUpdate: true);
-            usageWidget?.RecoverAfterNotification();
-        });
+        notifyIcon.BalloonTipClicked += (_, _) => Dispatcher.Invoke(() => mainWindow.ShowFromNotificationArea(showCliUpdate: true));
         usage.CodexUpdateAvailable += version =>
         {
             if (AppSettings.LastNotifiedCodexVersion == version) return;
@@ -86,6 +80,7 @@ public partial class App : System.Windows.Application
         refreshTimer.Tick += (_, _) =>
         {
             usage.UpdateFreshnessStatus();
+            _ = usage.RefreshClaudeAsync();
             _ = usage.RefreshInBackgroundAsync();
         };
         refreshTimer.Start();
@@ -98,6 +93,7 @@ public partial class App : System.Windows.Application
         updateCheckTimer.Start();
 
         _ = usage.RefreshAsync();
+        _ = usage.RefreshClaudeAsync();
         _ = CheckForUpdatesAsync(usage);
     }
 
