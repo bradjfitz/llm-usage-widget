@@ -111,7 +111,7 @@ internal static class UpdateInstaller
         var current = Path.TrimEndingDirectorySeparator(Path.GetFullPath(AppContext.BaseDirectory));
         if (string.IsNullOrWhiteSpace(installed) ||
             !string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(installed)), current, StringComparison.OrdinalIgnoreCase) ||
-            !string.Equals(Path.GetFullPath(Environment.ProcessPath ?? ""), Path.Combine(current, "ChatGPTUsage.Windows.exe"), StringComparison.OrdinalIgnoreCase))
+            !string.Equals(Path.GetFullPath(Environment.ProcessPath ?? ""), Path.Combine(current, "LLM Usage.exe"), StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("Run the Windows installer once before using Update now, or use View release.");
         return current;
     }

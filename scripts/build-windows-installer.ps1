@@ -36,8 +36,8 @@ dotnet publish (Join-Path $windowsRoot 'ChatGPTUsage.Windows.csproj') `
 if ($LASTEXITCODE -ne 0) {
     throw "dotnet publish failed with exit code $LASTEXITCODE. No installer was built."
 }
-if (!(Test-Path -LiteralPath (Join-Path $payload 'ChatGPTUsage.Windows.exe') -PathType Leaf)) {
-    throw 'dotnet publish did not produce ChatGPTUsage.Windows.exe. No installer was built.'
+if (!(Test-Path -LiteralPath (Join-Path $payload 'LLM Usage.exe') -PathType Leaf)) {
+    throw 'dotnet publish did not produce LLM Usage.exe. No installer was built.'
 }
 
 $compiler = @(
@@ -53,7 +53,7 @@ if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
 }
 
-$installer = Join-Path $windowsRoot "dist\ChatGPTUsage-Setup-$version.exe"
+$installer = Join-Path $windowsRoot "dist\LLMUsage-Setup-$version.exe"
 if (!(Test-Path -LiteralPath $installer -PathType Leaf)) {
     throw "The compiler did not produce the expected installer: $installer"
 }
@@ -62,9 +62,9 @@ $hash = (Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash.ToLowerInv
 [System.IO.File]::WriteAllText("$installer.sha256", "$hash  $(Split-Path -Leaf $installer)`n", [System.Text.Encoding]::ASCII)
 
 if (!$KeepOldPackages) {
-    $packages = Get-ChildItem (Join-Path $windowsRoot 'dist') -File -Filter 'ChatGPTUsage-Setup-*.exe' |
+    $packages = Get-ChildItem (Join-Path $windowsRoot 'dist') -File -Filter 'LLMUsage-Setup-*.exe' |
         ForEach-Object {
-            if ($_.BaseName -match '^ChatGPTUsage-Setup-(\d+\.\d+\.\d+)$') {
+            if ($_.BaseName -match '^LLMUsage-Setup-(\d+\.\d+\.\d+)$') {
                 [PSCustomObject]@{ File = $_; Version = [version]$Matches[1] }
             }
         } |

@@ -2,7 +2,7 @@ param([Parameter(Mandatory)][string]$ManifestPath)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $request = Get-Content -LiteralPath $ManifestPath -Raw | ConvertFrom-Json
-$executable = Join-Path $request.InstallDirectory 'ChatGPTUsage.Windows.exe'
+$executable = Join-Path $request.InstallDirectory 'LLM Usage.exe'
 try {
     $installed = (Get-ItemProperty -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{85D35CB7-34B0-4D09-9E6F-8E4AE03AFAFA}_is1').InstallLocation
     if ([IO.Path]::GetFullPath($installed).TrimEnd('\') -ne [IO.Path]::GetFullPath($request.InstallDirectory).TrimEnd('\')) {

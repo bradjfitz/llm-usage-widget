@@ -27,7 +27,7 @@ dotnet run --project Windows.Tests/UpdateTests.csproj -c Release
 dotnet publish Windows/ChatGPTUsage.Windows.csproj -c Release -r win-x64 --self-contained true --source https://api.nuget.org/v3/index.json -o dist
 ```
 
-Run `dist/ChatGPTUsage.Windows.exe`. The executable/namespace retains its legacy name for compatibility. App updates are manual; there is no automatic updater for this fork yet. Codex CLI updates are separate and remain optional.
+Run `dist/LLM Usage.exe`. The executable is named LLM Usage.exe; internal namespaces and data locations remain compatible. App updates are manual; there is no automatic updater for this fork yet. Codex CLI updates are separate and remain optional.
 
 ## Attribution
 

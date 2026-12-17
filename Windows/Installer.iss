@@ -3,7 +3,7 @@
 #ifndef MyAppVersion
   #define MyAppVersion "0.0.0"
 #endif
-#define MyAppExeName "ChatGPTUsage.Windows.exe"
+#define MyAppExeName "LLM Usage.exe"
 
 [Setup]
 AppId={{#MyAppId}

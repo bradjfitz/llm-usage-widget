@@ -1,6 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <Product>LLM Usage</Product>
+    <AssemblyName>LLM Usage</AssemblyName>
+    <RootNamespace>ChatGPTUsage.Windows</RootNamespace>
     <AssemblyTitle>LLM Usage</AssemblyTitle>
     <Description>ChatGPT and Claude usage widget</Description>
     <OutputType>WinExe</OutputType>
