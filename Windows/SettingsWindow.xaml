@@ -99,9 +99,17 @@
                 </StackPanel>
             </Expander>
             <Separator Background="#414650" Margin="0,14,0,12" />
-            <TextBlock Text="About LLM Usage" Style="{StaticResource SectionHeading}" />
+            <TextBlock Text="Updates &amp; About LLM Usage" Style="{StaticResource SectionHeading}" />
             <TextBlock x:Name="VersionText" Foreground="#E6E8EE" />
-            <TextBlock Text="Independent Windows fork. Automatic app updates are disabled; upstream releases cannot replace this version." Foreground="#B4B8C0" TextWrapping="Wrap" Margin="0,8,0,8" />
+            <TextBlock Text="Checks bradjfitz/llm-usage-widget at startup and every 12 hours. You choose when to install. Updates restart the app and preserve your settings and history." Foreground="#B4B8C0" TextWrapping="Wrap" Margin="0,8,0,8" />
+            <Button Content="Check for updates" Click="CheckForUpdates_Click" IsEnabled="{Binding CanCheckForUpdates}" Padding="8,6" Margin="0,8,0,0" />
+            <TextBlock Text="{Binding UpdateCheckStatus}" Visibility="{Binding UpdateCheckStatusVisibility}" Foreground="#B4B8C0" TextWrapping="Wrap" Margin="0,6,0,0" />
+            <StackPanel Orientation="Horizontal" Visibility="{Binding UpdateAvailableVisibility}" Margin="0,8,0,0">
+                <Button Content="Update now" Click="InstallUpdate_Click" IsEnabled="{Binding CanInstallUpdate}" Visibility="{Binding InstallUpdateVisibility}" Padding="8,6" Margin="0,0,8,0" />
+                <Button Content="View release" Click="OpenUpdate_Click" Padding="8,6" />
+            </StackPanel>
+            <TextBlock Text="{Binding UpdateInstallStatus}" Visibility="{Binding UpdateProgressVisibility}" Foreground="#B4B8C0" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding UpdateInstallError}" Visibility="{Binding UpdateInstallErrorVisibility}" Foreground="#E9B267" TextWrapping="Wrap" />
             <TextBlock Text="Derived from asetho/ChatGPT-Usage (MIT). Original copyright and license retained." Foreground="#858B96" TextWrapping="Wrap" />
             <Button Content="Open llm-usage-widget on GitHub" Click="OpenGitHub_Click" Padding="8,6" Margin="0,10,0,0" />
             <Button Content="Done" Click="Done_Click" Padding="12,6" HorizontalAlignment="Right" IsCancel="True" Margin="0,10,0,0" />

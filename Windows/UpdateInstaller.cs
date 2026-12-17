@@ -12,7 +12,7 @@ namespace ChatGPTUsage.Windows;
 
 internal static class UpdateInstaller
 {
-    internal const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\{85D35CB7-34B0-4D09-9E6F-8E4AE03AFAFA}_is1";
+    internal const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\{ADC32C90-99CF-4EEB-B13C-74DF1F61A604}_is1";
     private static string StateDirectory => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "asetho", "ChatGPT Usage", "Updates");
     private static string ErrorPath => Path.Combine(StateDirectory, "last-error.txt");

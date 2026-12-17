@@ -21,7 +21,7 @@ public sealed record UpdateAssetInfo(
 internal static class UpdateCheckService
 {
     private static readonly Uri LatestReleaseUri = new(
-        "https://api.github.com/repos/asetho/ChatGPT-Usage/releases/latest");
+        "https://api.github.com/repos/bradjfitz/llm-usage-widget/releases/latest");
 
     private static readonly HttpClient Client = new()
     {
@@ -33,10 +33,18 @@ internal static class UpdateCheckService
 
     public static string CurrentVersionText => FormatVersion(CurrentVersion);
 
-    // No upstream network requests or installer downloads in this independent fork.
-    public static Task<AvailableUpdateInfo?> FetchAvailableUpdateAsync(
-        Version currentVersion, CancellationToken cancellationToken = default) =>
-        Task.FromResult<AvailableUpdateInfo?>(null);
+    public static async Task<AvailableUpdateInfo?> FetchAvailableUpdateAsync(
+        Version currentVersion, CancellationToken cancellationToken = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, LatestReleaseUri);
+        request.Headers.Accept.ParseAdd("application/vnd.github+json");
+        request.Headers.UserAgent.ParseAdd($"LLM-Usage/{FormatVersion(currentVersion)}");
+        using var response = await Client.SendAsync(request, cancellationToken);
+        response.EnsureSuccessStatusCode();
+        await using var body = await response.Content.ReadAsStreamAsync(cancellationToken);
+        var release = await JsonSerializer.DeserializeAsync<GitHubRelease>(body, cancellationToken: cancellationToken);
+        return AvailableUpdate(release, currentVersion);
+    }
 
     internal static AvailableUpdateInfo? AvailableUpdate(
         GitHubRelease? release,
@@ -46,18 +54,18 @@ internal static class UpdateCheckService
             !TryParseReleaseVersion(release.TagName, out var latestVersion) ||
             latestVersion <= currentVersion ||
             release.Draft || release.Prerelease ||
-            !IsReleaseUrl(release.HtmlUrl, $"/asetho/ChatGPT-Usage/releases/tag/{release.TagName}", out var releaseUri))
+            !IsReleaseUrl(release.HtmlUrl, $"/bradjfitz/llm-usage-widget/releases/tag/{release.TagName}", out var releaseUri))
         {
             return null;
         }
 
         var version = FormatVersion(latestVersion);
-        var name = $"ChatGPTUsage-Setup-{version}.exe";
+        var name = $"LLMUsage-Setup-{version}.exe";
         UpdateAssetInfo? Asset(string file, long maximumSize)
         {
             var matches = (release.Assets ?? []).Where(asset => asset.Name == file).ToArray();
             return matches.Length == 1 && matches[0].Size > 0 && matches[0].Size <= maximumSize && matches[0].Sha256 is not null
-                && IsReleaseUrl(matches[0].DownloadUrl, $"/asetho/ChatGPT-Usage/releases/download/{release.TagName}/{file}", out _)
+                && IsReleaseUrl(matches[0].DownloadUrl, $"/bradjfitz/llm-usage-widget/releases/download/{release.TagName}/{file}", out _)
                     ? matches[0] : null;
         }
         var installer = Asset(name, 512L * 1024 * 1024);

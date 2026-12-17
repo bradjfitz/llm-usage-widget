@@ -13,14 +13,14 @@ void RejectChecksum(string text, UpdateAssetInfo asset)
     throw new Exception("Accepted invalid checksum: " + text);
 }
 
-const string name = "ChatGPTUsage-Setup-1.0.25.exe";
+const string name = "LLMUsage-Setup-1.0.25.exe";
 var digest = new string('a', 64);
 UpdateAssetInfo Asset(string file) => new(file,
-    "https://github.com/asetho/ChatGPT-Usage/releases/download/v1.0.25/" + file, 90, "sha256:" + digest);
+    "https://github.com/bradjfitz/llm-usage-widget/releases/download/v1.0.25/" + file, 90, "sha256:" + digest);
 var installer = Asset(name);
 var checksum = Asset(name + ".sha256");
 var release = new UpdateCheckService.GitHubRelease("v1.0.25",
-    "https://github.com/asetho/ChatGPT-Usage/releases/tag/v1.0.25", [installer, checksum]);
+    "https://github.com/bradjfitz/llm-usage-widget/releases/tag/v1.0.25", [installer, checksum]);
 AvailableUpdateInfo? Parse(UpdateCheckService.GitHubRelease value) => UpdateCheckService.AvailableUpdate(value, new Version(1, 0, 24));
 
 Check(Parse(release)?.Package?.Installer == installer, "Valid release did not offer installation");
@@ -31,13 +31,13 @@ Check(Parse(release with { Assets = [installer] }) is { Package: null }, "Accept
 Check(Parse(release with { Assets = [installer, installer, checksum] }) is { Package: null }, "Accepted duplicate installer");
 foreach (var value in new[] {
     installer with { DownloadUrl = "https://example.com/" + name },
-    installer with { DownloadUrl = installer.DownloadUrl.Replace("asetho", "other") },
+    installer with { DownloadUrl = installer.DownloadUrl.Replace("bradjfitz", "other") },
     installer with { DownloadUrl = installer.DownloadUrl + "?download=1" },
     installer with { Digest = null }, installer with { Digest = "sha256:" + new string('g', 64) },
     installer with { Size = 0 }, installer with { Size = 600L * 1024 * 1024 }
 }) Check(Parse(release with { Assets = [value, checksum] }) is { Package: null }, "Accepted invalid installer metadata");
 foreach (var value in new[] {
-    release with { HtmlUrl = release.HtmlUrl.Replace("asetho", "other") },
+    release with { HtmlUrl = release.HtmlUrl.Replace("bradjfitz", "other") },
     release with { HtmlUrl = release.HtmlUrl.Replace("github.com", "github.com:444") },
     release with { Draft = true }, release with { Prerelease = true }, release with { TagName = "v+1.0.25" }
 }) Check(Parse(value) is null, "Accepted invalid release");
@@ -52,6 +52,8 @@ foreach (var url in new[] { "https://github.com/file", "https://release-assets.g
     Check(UpdateInstaller.IsAllowedDownloadUri(new Uri(url)), "Rejected GitHub download host");
 foreach (var url in new[] { "http://github.com/file", "https://github.com:444/file", "https://user@github.com/file", "https://github.com.example.com/file", "file:///tmp/package.exe" })
     Check(!UpdateInstaller.IsAllowedDownloadUri(new Uri(url)), "Accepted unsafe redirect");
+Check(Parse(release with { HtmlUrl = release.HtmlUrl.Replace("bradjfitz/llm-usage-widget", "asetho/ChatGPT-Usage") }) is null, "Accepted upstream release");
+Check(Parse(release with { Assets = [installer with { DownloadUrl = installer.DownloadUrl.Replace("bradjfitz/llm-usage-widget", "asetho/ChatGPT-Usage") }, checksum] }) is { Package: null }, "Accepted upstream asset");
 Console.WriteLine($"PASS: {checks} update checks");
 
 var checksBeforeCodexCli = checks;

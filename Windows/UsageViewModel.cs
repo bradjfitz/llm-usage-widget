@@ -244,7 +244,7 @@ public sealed partial class UsageViewModel : INotifyPropertyChanged
 
     public async Task<bool> PrepareAvailableUpdateAsync()
     {
-        if (!AppSettings.AutoUpdateApp || !CanInstallUpdate || availableUpdate is not { } update) return false;
+        if (!CanInstallUpdate || availableUpdate is not { } update) return false;
         isInstallingUpdate = true;
         updateInstallError = "";
         NotifyUpdateState();

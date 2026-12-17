@@ -2,7 +2,7 @@
 
 An independent Windows taskbar widget for ChatGPT and Claude usage, maintained at https://github.com/bradjfitz/llm-usage-widget.
 
-Derived from [asetho/ChatGPT-Usage](https://github.com/asetho/ChatGPT-Usage), with the original MIT license and Git history retained. This fork has its own release direction and never downloads or installs upstream app updates. Original macOS sources remain for provenance; these custom features are Windows-only.
+Derived from [asetho/ChatGPT-Usage](https://github.com/asetho/ChatGPT-Usage), with the original MIT license and Git history retained. This fork has its own release direction and only checks and installs releases from bradjfitz/llm-usage-widget. Original macOS sources remain for provenance; these custom features are Windows-only.
 
 ## Features
 
@@ -27,7 +27,7 @@ dotnet run --project Windows.Tests/UpdateTests.csproj -c Release
 dotnet publish Windows/ChatGPTUsage.Windows.csproj -c Release -r win-x64 --self-contained true --source https://api.nuget.org/v3/index.json -o dist
 ```
 
-Run `dist/LLM Usage.exe`. The executable is named LLM Usage.exe; internal namespaces and data locations remain compatible. App updates are manual; there is no automatic updater for this fork yet. Codex CLI updates are separate and remain optional.
+Run `dist/LLM Usage.exe`. The executable is named LLM Usage.exe; internal namespaces and data locations remain compatible. The app checks this repository for updates at startup and every 12 hours. Use Settings > Check for updates > Update now to download a verified installer and restart. Settings, history and the startup preference are preserved. Releases must use a stable vMAJOR.MINOR.PATCH tag and include LLMUsage-Setup-MAJOR.MINOR.PATCH.exe plus its .sha256 file. Codex CLI updates are separate and remain optional.
 
 ## Attribution
 
