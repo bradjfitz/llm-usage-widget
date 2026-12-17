@@ -8,7 +8,12 @@ try {
     if ([IO.Path]::GetFullPath($installed).TrimEnd('\') -ne [IO.Path]::GetFullPath($request.InstallDirectory).TrimEnd('\')) {
         throw 'The installed location changed. Nothing was installed.'
     }
-    if ((Get-FileHash -LiteralPath $request.Installer -Algorithm SHA256).Hash.ToLowerInvariant() -ne $request.Sha256) {
+    # Use .NET directly: Get-FileHash may be unavailable when launched with an inherited PowerShell 7 module path.
+    $stream = [IO.File]::OpenRead($request.Installer)
+    $hasher = [Security.Cryptography.SHA256]::Create()
+    try { $digest = ([BitConverter]::ToString($hasher.ComputeHash($stream))).Replace('-', '').ToLowerInvariant() }
+    finally { $stream.Dispose(); $hasher.Dispose() }
+    if ($digest -ne $request.Sha256) {
         throw 'The update checksum changed. Nothing was installed.'
     }
     $startupRegistryPath = 'HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run'
