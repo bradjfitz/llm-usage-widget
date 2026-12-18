@@ -36,12 +36,11 @@ public partial class MainWindow : Window
         ShowUsage();
     }
 
-    internal void ShowFromNotificationArea(bool showCliUpdate = false)
+    internal void ShowFromNotificationArea()
     {
         ClearNotificationActivation();
         notificationInputTime = ReadLastInputTime();
         ShowUsage();
-        if (showCliUpdate) CodexPanel.BringIntoView();
         if (notificationInputTime.HasValue)
             notificationActivationTimer.Start();
     }
@@ -196,12 +195,6 @@ public partial class MainWindow : Window
             ((App)System.Windows.Application.Current).ExitApplication();
     }
 
-    private async void InstallCodexUpdate_Click(object sender, RoutedEventArgs e) =>
-        await ((UsageViewModel)DataContext).InstallCodexUpdateAsync();
-
-    private void OpenCodexUpdate_Click(object sender, RoutedEventArgs e) =>
-        ExternalLinkLauncher.TryOpen(((UsageViewModel)DataContext).CodexUpdateUrl);
-
     private void OpenUpdate_Click(object sender, RoutedEventArgs e)
     {
         if (((UsageViewModel)DataContext).UpdateUrl is { } url)
@@ -210,7 +203,9 @@ public partial class MainWindow : Window
         }
     }
 
-    private void Settings_Click(object sender, RoutedEventArgs e)
+    private void Settings_Click(object sender, RoutedEventArgs e) => ShowSettings();
+
+    internal void ShowSettings()
     {
         ClearNotificationActivation();
         Hide();

@@ -55,7 +55,7 @@ public partial class App : System.Windows.Application
                 Dispatcher.Invoke(() => mainWindow.ShowFromNotificationArea());
             }
         };
-        notifyIcon.BalloonTipClicked += (_, _) => Dispatcher.Invoke(() => mainWindow.ShowFromNotificationArea(showCliUpdate: true));
+        notifyIcon.BalloonTipClicked += (_, _) => Dispatcher.Invoke(() => mainWindow.ShowSettings());
         usage.CodexUpdateAvailable += version =>
         {
             if (AppSettings.LastNotifiedCodexVersion == version) return;

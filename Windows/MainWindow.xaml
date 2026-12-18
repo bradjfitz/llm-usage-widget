@@ -313,23 +313,6 @@
                         </StackPanel>
                     </StackPanel>
 
-                    <StackPanel x:Name="CodexPanel">
-                        <Border Style="{StaticResource DashboardRule}" />
-                        <StackPanel Margin="15,10">
-                            <TextBlock Style="{StaticResource Heading}" Margin="0,0,0,5"><Run Text="[" Foreground="{StaticResource MutedText}" /><Run Text="codex cli" /><Run Text="]" Foreground="{StaticResource MutedText}" /></TextBlock>
-                            <local:DashboardMetric Caption="installed" Value="{Binding InstalledCodexVersion}" />
-                            <local:DashboardMetric Caption="latest" Value="{Binding LatestCodexVersion}" Margin="0,5,0,0" />
-                            <WrapPanel Margin="0,5,0,0" Visibility="{Binding CodexUpdateVisibility}">
-                                <Button Content="Update CLI" Click="InstallCodexUpdate_Click" IsEnabled="{Binding CanInstallCodexUpdate}"
-                                        Visibility="{Binding InstallCodexVisibility}" Style="{StaticResource DashboardLink}"
-                                        Background="#2563A6" Foreground="White" Padding="6,3" Margin="0,0,8,0" />
-                                <Button Content="{Binding CodexUpdateLinkLabel}" Click="OpenCodexUpdate_Click" Style="{StaticResource DashboardLink}" />
-                            </WrapPanel>
-                            <TextBlock Text="{Binding CodexUpdateStatus}" Visibility="{Binding CodexUpdateStatusVisibility}"
-                                       Foreground="{StaticResource SecondaryText}" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,0" />
-                        </StackPanel>
-                    </StackPanel>
-
                     <Border Visibility="{Binding UpdateAvailableVisibility}" Background="#202A38" CornerRadius="8" Padding="10,8" Margin="15,0,15,10">
                         <StackPanel>
                             <TextBlock Text="Update available" FontWeight="SemiBold" />
