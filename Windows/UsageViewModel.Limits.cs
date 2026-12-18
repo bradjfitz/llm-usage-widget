@@ -1,7 +1,27 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 namespace ChatGPTUsage.Windows;
-public sealed record UsedLimitDisplay(string Name, double? Used, string Reset)
+public sealed class UsedLimitDisplay(string name, double? used, string reset, DateTimeOffset? countdownEnd = null)
+    : INotifyPropertyChanged
 {
+    public string Name { get; } = name;
+    public double? Used { get; } = used;
+    public string Reset { get; private set; } = reset;
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    internal void UpdateCountdown(DateTimeOffset now)
+    {
+        if (countdownEnd is not { } end) return;
+        // Recompute from the provider's deadline so a hidden popup or sleep cannot cause drift.
+        var left = TimeSpan.FromSeconds(Math.Ceiling((end - now).TotalSeconds));
+        var text = left > TimeSpan.Zero
+            ? $"Resets {end.ToLocalTime():ddd, MMM d · h:mm tt} · {(int)left.TotalHours}h {left.Minutes:00}m {left.Seconds:00}s left"
+            : Used == 0 ? "No active session" : "Session ended · awaiting refresh";
+        if (text == Reset) return;
+        Reset = text;
+        PropertyChanged?.Invoke(this, new(nameof(Reset)));
+    }
+
     public string Percentage => Used is { } value ? $"{value:0.#}" : "—";
     public IReadOnlyList<DashboardSlice> Slices => Used is { } value ? [new(Math.Clamp(value,0,100)/100d,1)] : [];
 }

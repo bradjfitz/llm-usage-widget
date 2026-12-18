@@ -27,6 +27,14 @@ public partial class MainWindow : Window
         notificationActivationTimer.Tick += FinishNotificationActivation;
         Closed += (_, _) => ClearNotificationActivation();
         DataContext = usage;
+        var countdown = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
+        countdown.Tick += (_, _) => usage.UpdateClaudeCountdown(DateTimeOffset.UtcNow);
+        IsVisibleChanged += (_, _) =>
+        {
+            if (IsVisible) usage.UpdateClaudeCountdown(DateTimeOffset.UtcNow);
+            countdown.IsEnabled = IsVisible;
+        };
+        Closed += (_, _) => countdown.Stop();
         DpiChanged += (_, _) => QueuePopupFit();
     }
 

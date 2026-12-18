@@ -347,6 +347,44 @@ Check(ClaudeUsageService.Compact([modelWeekly, sessionLimit]) == "10% / —", "M
 Check(ClaudeUsageService.Compact([weeklyLimit, sessionLimit]) == "10% / 25%", "Reordered slots");
 Check(ClaudeUsageService.Compact([modelWeekly]) == "— / —", "Model-specific limit filled general slot");
 
+var sessionEnd = DateTimeOffset.UtcNow.AddHours(3);
+var clockLimit = sessionLimit with { Remaining = 100 };
+var clockReads = 0;
+var clockModel = new UsageViewModel(null)
+{
+    FetchClaude = () =>
+    {
+        clockReads++;
+        return Task.FromResult(new ClaudeUsageResult(
+            [clockLimit, weeklyLimit with { Remaining = 100, Reset = sessionEnd }], null, "test@example.com"));
+    }
+};
+await clockModel.RefreshClaudeNowAsync();
+Check(clockModel.ClaudeUsedLimits[0].Reset == "No active session", "Idle Claude session needs a clear label");
+clockLimit = sessionLimit;
+await clockModel.RefreshClaudeNowAsync();
+Check(clockModel.ClaudeUsedLimits[0].Reset == "Reset time unavailable", "Nonzero usage without a clock is not idle");
+clockLimit = sessionLimit with { Remaining = 100, Reset = sessionEnd };
+await clockModel.RefreshClaudeNowAsync();
+var clockRow = clockModel.ClaudeUsedLimits[0];
+var resetChanges = 0;
+clockRow.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(UsedLimitDisplay.Reset)) resetChanges++; };
+clockModel.UpdateClaudeCountdown(sessionEnd.AddHours(-1));
+Check(clockRow.Reset == $"Resets {sessionEnd.ToLocalTime():ddd, MMM d · h:mm tt} · 1h 00m 00s left",
+    "A reported deadline takes precedence over zero usage");
+clockModel.UpdateClaudeCountdown(sessionEnd.AddMinutes(-60).AddSeconds(1));
+Check(clockRow.Reset.EndsWith("0h 59m 59s left") && resetChanges == 2, "Countdown updates the bound row each second");
+clockModel.UpdateClaudeCountdown(sessionEnd.AddMilliseconds(-1));
+Check(clockRow.Reset.EndsWith("0h 00m 01s left"), "Countdown expired early");
+clockModel.UpdateClaudeCountdown(sessionEnd);
+Check(clockRow.Reset == "No active session" && clockReads == 3, "Countdown expiration must not poll Claude");
+Check(clockModel.ClaudeUsedLimits[1].Reset == $"Resets {sessionEnd.ToLocalTime():ddd, MMM d · h:mm tt}",
+    "Weekly limit must retain its reset date");
+clockLimit = sessionLimit with { Reset = sessionEnd };
+await clockModel.RefreshClaudeNowAsync();
+clockModel.UpdateClaudeCountdown(sessionEnd.AddHours(8));
+Check(clockModel.ClaudeUsedLimits[0].Reset == "Session ended · awaiting refresh", "Resume showed an expired clock");
+
 var authorization = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 var attempts = 0;
 var reads = 0;

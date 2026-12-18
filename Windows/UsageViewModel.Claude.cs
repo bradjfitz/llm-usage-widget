@@ -136,6 +136,11 @@ public sealed partial class UsageViewModel
         ? $"Resets {reset.ToLocalTime():ddd, MMM d · h:mm tt}" : "Reset time unavailable";
     public IReadOnlyList<DashboardSlice> ClaudeWeeklySlices => claudeWeekly is { } weekly
         ? [new(weekly.Remaining / 100d, 1)] : [];
+    internal void UpdateClaudeCountdown(DateTimeOffset now)
+    {
+        foreach (var row in ClaudeUsedLimits) row.UpdateCountdown(now);
+    }
+
     public async Task RefreshClaudeNowAsync()
     {
         if (!CanRefreshClaude) return;
@@ -150,13 +155,19 @@ public sealed partial class UsageViewModel
             claudeWeekly = limits.FirstOrDefault(limit => limit.Name == "Weekly");
             RecordClaudeAllowance(limits, historyPath);
             ClaudeUsedLimits.Clear();
-            foreach(var limit in limits)
-                ClaudeUsedLimits.Add(new(limit.Name, 100-limit.Remaining,
-                    limit.Reset is {} resetTime ? $"Resets {resetTime.ToLocalTime():ddd, MMM d · h:mm tt}" : "Reset time unavailable"));
             ClaudeLimits.Clear();
-            foreach (var limit in limits.Where(limit => limit.Name != "Weekly"))
-                ClaudeLimits.Add(new(limit.Name, $"{limit.Remaining:0.#}% left",
-                    limit.Reset is { } reset ? $"Resets {reset.ToLocalTime():MMM d, h:mm tt}" : "Reset time unavailable"));
+            var now = DateTimeOffset.UtcNow;
+            foreach (var limit in limits)
+            {
+                var session = limit.Name == "Session (5h)";
+                var reset = limit.Reset is { } end ? $"Resets {end.ToLocalTime():ddd, MMM d · h:mm tt}"
+                    : session && limit.Remaining == 100 ? "No active session" : "Reset time unavailable";
+                var row = new UsedLimitDisplay(limit.Name, 100 - limit.Remaining, reset, session ? limit.Reset : null);
+                row.UpdateCountdown(now);
+                ClaudeUsedLimits.Add(row);
+                if (limit.Name != "Weekly")
+                    ClaudeLimits.Add(new(limit.Name, $"{limit.Remaining:0.#}% left", row.Reset));
+            }
             claudeTrayText = $"Claude: 5h {ClaudeUsageService.WindowUsage(limits, "Session (5h)", "0.#")}, weekly {ClaudeUsageService.WindowUsage(limits, "Weekly", "0.#")} used";
             claudeUpdated = DateTimeOffset.Now;
             claudeStatus = limits.Count == 0 ? "No Claude usage limits returned."
