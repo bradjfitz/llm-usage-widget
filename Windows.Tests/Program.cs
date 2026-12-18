@@ -271,3 +271,34 @@ Check(upperTaskbar.Y == 6 && upperTaskbar.X >= -1920 && upperTaskbar.X + 250 <= 
 var hiddenTaskbar = WidgetPlacement.OnTaskbar(0,0,1280,720,0,0,1280,720,250,36);
 Check(hiddenTaskbar.Y + 36 <= 720, "Auto-hide fallback left screen");
 Console.WriteLine("PASS: taskbar overlay placement");
+
+var profileHome = Directory.CreateTempSubdirectory("usage-profile-test").FullName;
+try
+{
+    var customDirectory = Directory.CreateDirectory(Path.Combine(profileHome, "second")).FullName;
+    var primary = ClaudeUsageService.ProfilePaths(profileHome, null);
+    var custom = ClaudeUsageService.ProfilePaths(profileHome, customDirectory);
+    File.WriteAllText(primary.Identity, """{"oauthAccount":{"accountUuid":"first","organizationUuid":"org"}}""");
+    Check(custom.Credentials == Path.Combine(customDirectory, ".credentials.json"), "Custom credentials path");
+    Check(ClaudeAllowanceHistory.StoragePath(custom.Identity) is null, "Missing custom identity used another account");
+    File.WriteAllText(custom.Identity, """{"oauthAccount":{"accountUuid":"second","organizationUuid":"org"}}""");
+    Check(ClaudeAllowanceHistory.StoragePath(custom.Identity) is { } second &&
+        second != ClaudeAllowanceHistory.StoragePath(primary.Identity), "Profiles shared history");
+    File.WriteAllText(custom.Identity, "{}");
+    Check(ClaudeAllowanceHistory.StoragePath(custom.Identity) is null, "Incomplete identity accepted");
+}
+finally { Directory.Delete(profileHome, true); }
+
+var modelWeekly = new ClaudeLimit("Sonnet weekly", 5, null);
+var sessionLimit = new ClaudeLimit("Session (5h)", 90, null);
+var weeklyLimit = new ClaudeLimit("Weekly", 75, null);
+Check(ClaudeUsageService.Compact([modelWeekly, weeklyLimit]) == "— / 25%", "Missing session slot");
+Check(ClaudeUsageService.Compact([modelWeekly, sessionLimit]) == "10% / —", "Missing weekly slot");
+Check(ClaudeUsageService.Compact([weeklyLimit, sessionLimit]) == "10% / 25%", "Reordered slots");
+Check(ClaudeUsageService.Compact([modelWeekly]) == "— / —", "Model-specific limit filled general slot");
+
+var upToDate = new UsageViewModel(null, () => Task.FromResult<AvailableUpdateInfo?>(null));
+await upToDate.CheckForUpdatesManuallyAsync();
+Check(upToDate.UpdateCheckStatus == $"LLM Usage {UpdateCheckService.CurrentVersionText} is up to date." &&
+    upToDate.UpdateCheckStatusVisibility == System.Windows.Visibility.Visible, "Manual check did not show current version");
+Console.WriteLine("PASS: profile isolation, named Claude limit slots and visible update confirmation");

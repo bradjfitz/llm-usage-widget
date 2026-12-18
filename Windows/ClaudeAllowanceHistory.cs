@@ -45,17 +45,23 @@ internal sealed class ClaudeAllowanceHistory
         foreach (var old in Days.Keys.Where(k => string.CompareOrdinal(k, now.ToLocalTime().AddDays(-90).ToString("yyyy-MM-dd")) < 0).ToArray()) Days.Remove(old);
     }
 
-    internal static string StoragePath()
+    internal static string? StoragePath(string config)
     {
-        // Partition observations by Claude account and organization without storing their identifiers.
-        var config = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude.json");
-        using var doc = JsonDocument.Parse(File.ReadAllText(config));
-        var account = doc.RootElement.GetProperty("oauthAccount");
-        var id = account.GetProperty("accountUuid").GetString();
-        var org = account.GetProperty("organizationUuid").GetString();
-        if (string.IsNullOrEmpty(id) || string.IsNullOrEmpty(org)) throw new InvalidDataException("Claude account identity unavailable");
-        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(id + ":" + org)));
-        return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "asetho", "ChatGPT Usage", "ClaudeHistory", hash + ".json");
+        try
+        {
+            using var doc = JsonDocument.Parse(File.ReadAllText(config));
+            var account = doc.RootElement.GetProperty("oauthAccount");
+            var id = account.GetProperty("accountUuid").GetString();
+            var org = account.GetProperty("organizationUuid").GetString();
+            if (string.IsNullOrEmpty(id) || string.IsNullOrEmpty(org)) return null;
+            var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(id + ":" + org)));
+            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "asetho", "ChatGPT Usage", "ClaudeHistory", hash + ".json");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException
+            or KeyNotFoundException or InvalidOperationException)
+        {
+            return null;
+        }
     }
     internal static ClaudeAllowanceHistory Load(string path)
     {

@@ -33,11 +33,28 @@ internal static class ClaudeUsageService
         return result;
     }
 
-    internal static async Task<List<ClaudeLimit>> FetchAsync()
+    internal static (string Credentials, string Identity) ProfilePaths(string userHome, string? configDirectory)
     {
-        var home = Environment.GetEnvironmentVariable("CLAUDE_CONFIG_DIR") ??
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude");
-        var path = Path.Combine(home, ".credentials.json");
+        var custom = !string.IsNullOrWhiteSpace(configDirectory);
+        var directory = custom ? Path.GetFullPath(configDirectory!) : Path.Combine(userHome, ".claude");
+        return (Path.Combine(directory, ".credentials.json"),
+            Path.Combine(custom ? directory : userHome, ".claude.json"));
+    }
+
+    internal static string WindowUsage(List<ClaudeLimit> limits, string name, string format)
+    {
+        var limit = limits.Find(item => item.Name == name);
+        return limit is null ? "—" : (100 - limit.Remaining).ToString(format) + "%";
+    }
+
+    internal static string Compact(List<ClaudeLimit> limits) =>
+        $"{WindowUsage(limits, "Session (5h)", "0")} / {WindowUsage(limits, "Weekly", "0")}";
+
+    internal static async Task<(List<ClaudeLimit> Limits, string? HistoryPath)> FetchAsync()
+    {
+        var (path, identityFile) = ProfilePaths(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+            Environment.GetEnvironmentVariable("CLAUDE_CONFIG_DIR"));
+        var historyPath = ClaudeAllowanceHistory.StoragePath(identityFile);
         if (!File.Exists(path)) throw new InvalidOperationException("Sign in to Claude Code to connect Claude.");
         using var credentials = JsonDocument.Parse(await File.ReadAllTextAsync(path));
         if (!credentials.RootElement.TryGetProperty("claudeAiOauth", out var auth) ||
@@ -53,6 +70,7 @@ internal static class ClaudeUsageService
         if (response.StatusCode == HttpStatusCode.TooManyRequests)
             throw new InvalidOperationException("Claude is rate-limiting usage checks. Retrying later.");
         if (!response.IsSuccessStatusCode) throw new InvalidOperationException("Claude usage is temporarily unavailable.");
-        return Parse(await response.Content.ReadAsStringAsync());
+        var limits = Parse(await response.Content.ReadAsStringAsync());
+        return (limits, historyPath == ClaudeAllowanceHistory.StoragePath(identityFile) ? historyPath : null);
     }
 }

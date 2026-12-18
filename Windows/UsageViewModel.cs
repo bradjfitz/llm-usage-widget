@@ -436,7 +436,11 @@ public sealed partial class UsageViewModel : INotifyPropertyChanged
                 UpdateAvailableVisibility = Visibility.Collapsed;
                 UpdateDescription = "";
                 UpdateUrl = null;
-                if (isManual) IsUpToDate = true;
+                if (isManual)
+                {
+                    IsUpToDate = true;
+                    UpdateCheckStatus = $"LLM Usage {UpdateCheckService.CurrentVersionText} is up to date.";
+                }
                 return;
             }
 

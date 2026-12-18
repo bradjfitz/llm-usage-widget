@@ -15,11 +15,11 @@ public sealed partial class UsageViewModel
     private bool claudeRefreshing;
     public IReadOnlyList<DashboardDay> ClaudeAllowanceDays { get; private set; } = [];
     public string ClaudeAllowanceNote { get; private set; } = "History starts with the first successful reading.";
-    private void RecordClaudeAllowance(List<ClaudeLimit> limits)
+    private void RecordClaudeAllowance(List<ClaudeLimit> limits, string? path)
     {
         try
         {
-            var path = ClaudeAllowanceHistory.StoragePath();
+            if (path is null) throw new InvalidOperationException();
             var history = ClaudeAllowanceHistory.Load(path);
             if (limits.FirstOrDefault(limit => limit.Name == "Weekly") is { } weekly)
             {
@@ -29,7 +29,7 @@ public sealed partial class UsageViewModel
             ClaudeAllowanceDays = AllowanceChartDays(history);
             ClaudeAllowanceNote = "Percentage points of weekly allowance · not tokens. Bars: 0–100 points. * Partial coverage. Gaps across midnight or resets are excluded. Tracking requires this app to run.";
         }
-        catch { ClaudeAllowanceNote = "Allowance history could not be saved or the Claude account identity is unavailable."; }
+        catch { ClaudeAllowanceDays = []; ClaudeAllowanceNote = "Allowance history could not be saved or the Claude account identity is unavailable."; }
         NotifyDashboard(nameof(ClaudeAllowanceDays), nameof(ClaudeAllowanceNote));
     }
     public string ClaudeStatus => claudeStatus;
@@ -48,9 +48,9 @@ public sealed partial class UsageViewModel
         nextClaudeRefresh = DateTimeOffset.Now.AddMinutes(AppSettings.ClaudeRefreshMinutes);
         try
         {
-            var limits = await ClaudeUsageService.FetchAsync();
+            var (limits, historyPath) = await ClaudeUsageService.FetchAsync();
             claudeWeekly = limits.FirstOrDefault(limit => limit.Name == "Weekly");
-            RecordClaudeAllowance(limits);
+            RecordClaudeAllowance(limits, historyPath);
             ClaudeUsedLimits.Clear();
             foreach(var limit in limits)
                 ClaudeUsedLimits.Add(new(limit.Name, 100-limit.Remaining,
@@ -59,13 +59,11 @@ public sealed partial class UsageViewModel
             foreach (var limit in limits.Where(limit => limit.Name != "Weekly"))
                 ClaudeLimits.Add(new(limit.Name, $"{limit.Remaining:0.#}% left",
                     limit.Reset is { } reset ? $"Resets {reset.ToLocalTime():MMM d, h:mm tt}" : "Reset time unavailable"));
-            claudeTrayText = limits.Count == 0 ? "Claude: no limits reported" : "Claude: " + string.Join(", ",
-                limits.Take(2).Select(limit => $"{(limit.Name.Contains("5h") ? "5h" : limit.Name == "Weekly" ? "weekly" : limit.Name)} {100-limit.Remaining:0.#}%")) + " used";
+            claudeTrayText = $"Claude: 5h {ClaudeUsageService.WindowUsage(limits, "Session (5h)", "0.#")}, weekly {ClaudeUsageService.WindowUsage(limits, "Weekly", "0.#")} used";
             claudeUpdated = DateTimeOffset.Now;
             claudeStatus = limits.Count == 0 ? "No Claude usage limits returned."
                 : $"Updated {claudeUpdated:h:mm tt} · refreshes every {AppSettings.ClaudeRefreshMinutes} minutes";
-            claudeCompact = limits.Count == 0 ? "—" : string.Join(" / ",
-                limits.Take(2).Select(limit => $"{100-limit.Remaining:0}%"));
+            claudeCompact = ClaudeUsageService.Compact(limits);
         }
         catch (Exception error)
         {

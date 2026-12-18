@@ -1,23 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net10.0-windows</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../Windows/WidgetPlacement.cs" Link="WidgetPlacement.cs" />
-    <Compile Include="../Windows/ClaudeAllowanceHistory.cs" Link="ClaudeAllowanceHistory.cs" />
-    <Compile Include="../Windows/ClaudeUsageService.cs" Link="ClaudeUsageService.cs" />
-    <Compile Include="../Windows/AccountTokenDay.cs" Link="AccountTokenDay.cs" />
-    <Compile Include="../Windows/IndividualUsageLimit.cs" Link="IndividualUsageLimit.cs" />
-    <Compile Include="../Windows/CreditBalanceFormatter.cs" Link="CreditBalanceFormatter.cs" />
-    <Compile Include="../Windows/CreditUseIndicator.cs" Link="CreditUseIndicator.cs" />
-    <Compile Include="../Windows/UpdateCheckService.cs" Link="UpdateCheckService.cs" />
-    <Compile Include="../Windows/CodexCliUpdateService.cs" Link="CodexCliUpdateService.cs" />
-    <Compile Include="../Windows/DashboardUsage.cs" Link="DashboardUsage.cs" />
-    <Compile Include="../Windows/LocalCodexActivity.cs" Link="LocalCodexActivity.cs" />
-    <Compile Include="../Windows/UsageCache.cs" Link="UsageCache.cs" />
-    <Compile Include="../Windows/UpdateInstaller.cs" Link="UpdateInstaller.cs" />
+    <ProjectReference Include="../Windows/ChatGPTUsage.Windows.csproj" />
   </ItemGroup>
 </Project>

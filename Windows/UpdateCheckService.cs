@@ -29,7 +29,7 @@ internal static class UpdateCheckService
     };
 
     public static Version CurrentVersion =>
-        Assembly.GetEntryAssembly()?.GetName().Version ?? new Version(0, 0, 0);
+        typeof(UpdateCheckService).Assembly.GetName().Version ?? new Version(0, 0, 0);
 
     public static string CurrentVersionText => FormatVersion(CurrentVersion);
 
