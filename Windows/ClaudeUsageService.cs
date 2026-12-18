@@ -166,6 +166,7 @@ internal static class ClaudeUsageService
             throw new ClaudeSignInRequiredException("Claude sign-in expired or lacks access. Reconnect in Settings.");
         if (response.StatusCode == HttpStatusCode.TooManyRequests)
             throw new InvalidOperationException("Claude is rate-limiting usage checks. Retrying later.");
+        if ((int)response.StatusCode >= 500) throw new HttpRequestException("Claude service unavailable.");
         if (!response.IsSuccessStatusCode) throw new InvalidOperationException("Claude usage is temporarily unavailable.");
         var limits = Parse(await response.Content.ReadAsStringAsync());
         if (profile != ClaudeAllowanceHistory.ReadProfile(identityFile))

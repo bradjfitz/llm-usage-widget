@@ -8,6 +8,8 @@ namespace ChatGPTUsage.Windows;
 public sealed partial class UsageViewModel : INotifyPropertyChanged
 {
     private bool isRefreshing;
+    private readonly RefreshSchedule chatGptSchedule = new();
+    private readonly RefreshSchedule claudeSchedule = new();
     private bool lastRefreshFailed;
     private DateTimeOffset? lastSuccessfulRefresh;
     private UsageSnapshot? lastSnapshot;
@@ -189,6 +191,25 @@ public sealed partial class UsageViewModel : INotifyPropertyChanged
     public Task RefreshAsync() => RefreshAsync(showErrors: true);
 
     public Task RefreshInBackgroundAsync() => RefreshAsync(showErrors: false);
+
+    internal void RequestWakeRefresh()
+    {
+        chatGptSchedule.RequestRefresh();
+        claudeSchedule.RequestRefresh();
+    }
+
+    internal Task RefreshDueAsync()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var chatGpt = Task.CompletedTask;
+        if (chatGptSchedule.IsDue(now))
+        {
+            UpdateFreshnessStatus();
+            chatGpt = RefreshInBackgroundAsync();
+        }
+        var claude = claudeSchedule.IsDue(now) ? RefreshClaudeNowAsync() : Task.CompletedTask;
+        return Task.WhenAll(chatGpt, claude);
+    }
 
     internal async Task CodexExecutableDidChangeAsync()
     {
@@ -502,9 +523,10 @@ public sealed partial class UsageViewModel : INotifyPropertyChanged
 
     private async Task RefreshAsync(bool showErrors)
     {
+        if (isRefreshing || isInstallingCodexUpdate || isChangingCodexAccount) return;
+        chatGptSchedule.Started(DateTimeOffset.UtcNow, TimeSpan.FromMinutes(1));
         _ = RefreshLocalHistoryAsync();
         if (nextCodexReleaseRetry is { } retry && retry <= DateTimeOffset.Now) _ = CheckCodexUpdatesAsync();
-        if (isRefreshing || isInstallingCodexUpdate || isChangingCodexAccount) return;
 
         var selection = codexSelectionGeneration;
         isRefreshing = true;
@@ -539,6 +561,7 @@ public sealed partial class UsageViewModel : INotifyPropertyChanged
             if (selection != codexSelectionGeneration) return;
             var refreshedAt = quotaFetchedAt ?? DateTimeOffset.Now;
             AcceptQuota(snapshot, refreshedAt);
+            chatGptSchedule.Succeeded();
             if (source is not null) cache?.Write(snapshot, "quota", source, refreshedAt);
         }
         catch (Exception error)
@@ -548,6 +571,10 @@ public sealed partial class UsageViewModel : INotifyPropertyChanged
             {
                 codexNeedsSignIn = true;
                 ClearQuota();
+            }
+            else if (!codexNeedsSignIn)
+            {
+                chatGptSchedule.RetryAfterFailure(DateTimeOffset.UtcNow);
             }
             if (!codexNeedsSignIn) codexSignInMessage = "";
             lastRefreshFailed = true;

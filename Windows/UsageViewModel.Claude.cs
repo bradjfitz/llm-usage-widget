@@ -9,8 +9,8 @@ public sealed partial class UsageViewModel
     private string claudeStatus = "Connecting to Claude…";
     private string claudeCompact = "—";
     private string claudeTrayText = "Claude: connecting...";
-    public string ClaudeTrayText => claudeTrayText;
-    private DateTimeOffset nextClaudeRefresh;
+    private bool claudeStale;
+    public string ClaudeTrayText => claudeStale ? claudeTrayText + " (stale)" : claudeTrayText;
     private DateTimeOffset? claudeUpdated;
     private bool claudeRefreshing;
     public IReadOnlyList<DashboardDay> ClaudeAllowanceDays { get; private set; } = [];
@@ -87,6 +87,7 @@ public sealed partial class UsageViewModel
         ClaudeAllowanceNote = "Connect Claude to see allowance history.";
         ClaudeActivityStreak = "Coverage unknown";
         claudeCompact = "—";
+        claudeStale = false;
         claudeTrayText = "Claude: signed out";
         NotifyDashboard(nameof(ClaudeAllowanceDays), nameof(ClaudeAllowanceNote), nameof(ClaudeActivityStreak),
             nameof(TrayText), nameof(WidgetToolTip), nameof(ClaudeTrayText), nameof(ClaudeCompact), nameof(ClaudeTooltip),
@@ -127,7 +128,7 @@ public sealed partial class UsageViewModel
             nameof(ClaudeAccount), nameof(ClaudeAccountVisibility), nameof(CanChangeClaudeAccount),
             nameof(CanRefreshClaude), nameof(CanInstallUpdate));
 
-    public string ClaudeCompact => claudeCompact;
+    public string ClaudeCompact => claudeStale ? claudeCompact + " !" : claudeCompact;
     public string ClaudeTooltip => "Claude percentage used (5-hour / weekly). " + ClaudeStatus;
     private ClaudeLimit? claudeWeekly;
     public string ClaudeWeeklyPercentage => claudeWeekly is { } weekly ? $"{weekly.Remaining:0.#}" : "—";
@@ -135,12 +136,12 @@ public sealed partial class UsageViewModel
         ? $"Resets {reset.ToLocalTime():ddd, MMM d · h:mm tt}" : "Reset time unavailable";
     public IReadOnlyList<DashboardSlice> ClaudeWeeklySlices => claudeWeekly is { } weekly
         ? [new(weekly.Remaining / 100d, 1)] : [];
-    internal async Task RefreshClaudeAsync()
+    public async Task RefreshClaudeNowAsync()
     {
-        if (!CanRefreshClaude || DateTimeOffset.Now < nextClaudeRefresh) return;
+        if (!CanRefreshClaude) return;
         claudeRefreshing = true;
         NotifyClaudeSignInState();
-        nextClaudeRefresh = DateTimeOffset.Now.AddMinutes(AppSettings.ClaudeRefreshMinutes);
+        claudeSchedule.Started(DateTimeOffset.UtcNow, TimeSpan.FromMinutes(AppSettings.ClaudeRefreshMinutes));
         try
         {
             var (limits, historyPath, label) = await FetchClaude();
@@ -161,15 +162,18 @@ public sealed partial class UsageViewModel
             claudeStatus = limits.Count == 0 ? "No Claude usage limits returned."
                 : $"Updated {claudeUpdated:h:mm tt} · refreshes every {AppSettings.ClaudeRefreshMinutes} minutes";
             claudeCompact = ClaudeUsageService.Compact(limits);
+            claudeStale = false;
+            claudeSchedule.Succeeded();
         }
         catch (Exception error)
         {
             if (error is ClaudeSignInRequiredException) ClearClaudeAccount();
-            ClaudeActivityStreak = "Coverage unknown";
-            claudeTrayText = "Claude: unavailable" + (claudeUpdated is not null ? " (stale)" : "");
+            else if (error is System.Net.Http.HttpRequestException or TimeoutException or OperationCanceledException)
+                claudeSchedule.RetryAfterFailure(DateTimeOffset.UtcNow);
+            claudeStale = claudeUpdated is not null;
+            if (!claudeStale && !claudeNeedsSignIn) claudeTrayText = "Claude: unavailable";
             claudeStatus = error is InvalidOperationException ? error.Message : "Could not read Claude usage. Retrying automatically.";
             if (claudeUpdated is { } updated) claudeStatus = $"Stale since {updated:h:mm tt}. " + claudeStatus;
-            claudeCompact = "—" + (claudeUpdated is not null ? " !" : "");
         }
         finally
         {

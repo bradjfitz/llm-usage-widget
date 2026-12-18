@@ -11,6 +11,7 @@ public partial class App : System.Windows.Application
     private MainWindow? mainWindow;
     private UsageWidget? usageWidget;
     private DispatcherTimer? refreshTimer;
+    private volatile bool resumed;
     private DispatcherTimer? updateCheckTimer;
     private Mutex? instanceMutex;
 
@@ -73,15 +74,23 @@ public partial class App : System.Windows.Application
             }
         };
 
+        Microsoft.Win32.SystemEvents.PowerModeChanged += PowerModeChanged;
+        var lastTick = DateTimeOffset.UtcNow;
         refreshTimer = new DispatcherTimer
         {
-            Interval = TimeSpan.FromMinutes(1)
+            Interval = TimeSpan.FromSeconds(5)
         };
         refreshTimer.Tick += (_, _) =>
         {
-            usage.UpdateFreshnessStatus();
-            _ = usage.RefreshClaudeAsync();
-            _ = usage.RefreshInBackgroundAsync();
+            // Modern Standby can pause the dispatcher without a power broadcast.
+            var now = DateTimeOffset.UtcNow;
+            if (resumed || now - lastTick > TimeSpan.FromSeconds(20) || now < lastTick)
+            {
+                resumed = false;
+                usage.RequestWakeRefresh();
+            }
+            lastTick = now;
+            _ = usage.RefreshDueAsync();
         };
         refreshTimer.Start();
 
@@ -93,8 +102,13 @@ public partial class App : System.Windows.Application
         updateCheckTimer.Start();
 
         _ = usage.RefreshAsync();
-        _ = usage.RefreshClaudeAsync();
+        _ = usage.RefreshClaudeNowAsync();
         _ = CheckForUpdatesAsync(usage);
+    }
+
+    private void PowerModeChanged(object sender, Microsoft.Win32.PowerModeChangedEventArgs e)
+    {
+        if (e.Mode == Microsoft.Win32.PowerModes.Resume) resumed = true;
     }
 
     private async Task CheckForUpdatesAsync(UsageViewModel usage)
@@ -114,6 +128,7 @@ public partial class App : System.Windows.Application
     protected override void OnExit(ExitEventArgs e)
     {
         refreshTimer?.Stop();
+        Microsoft.Win32.SystemEvents.PowerModeChanged -= PowerModeChanged;
         updateCheckTimer?.Stop();
         notifyIcon?.Dispose();
         instanceMutex?.ReleaseMutex();

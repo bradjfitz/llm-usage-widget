@@ -179,7 +179,11 @@ public partial class MainWindow : Window
         }
     }
 
-    private async void Refresh_Click(object sender, RoutedEventArgs e) => await ((UsageViewModel)DataContext).RefreshAsync();
+    private async void Refresh_Click(object sender, RoutedEventArgs e)
+    {
+        var usage = (UsageViewModel)DataContext;
+        await Task.WhenAll(usage.RefreshAsync(), usage.RefreshClaudeNowAsync());
+    }
 
     private void OpenUsage_Click(object sender, RoutedEventArgs e) =>
         ExternalLinkLauncher.TryOpen("https://chatgpt.com/settings/usage?tab=overview");

@@ -438,6 +438,55 @@ Check(accounts.CanSignInToClaude && accounts.ClaudeUsedLimits.Count == 0 && acco
     accounts.ClaudeCompact == "—" && accounts.ClaudeAccountVisibility == System.Windows.Visibility.Collapsed, "Claude data survived logout");
 Console.WriteLine("PASS: account identity, switching, cancellation, failed logout, isolation and duplicate actions");
 
+var schedule = new RefreshSchedule();
+var interval = TimeSpan.FromMinutes(5);
+schedule.Started(utcNow, interval);
+schedule.RetryAfterFailure(utcNow);
+Check(!schedule.IsDue(utcNow.AddSeconds(9)) && schedule.IsDue(utcNow.AddSeconds(10)), "First network retry");
+schedule.Started(utcNow.AddSeconds(10), interval);
+schedule.RetryAfterFailure(utcNow.AddSeconds(10));
+Check(!schedule.IsDue(utcNow.AddSeconds(39)) && schedule.IsDue(utcNow.AddSeconds(40)), "Second network retry");
+schedule.Started(utcNow.AddSeconds(40), interval);
+schedule.RetryAfterFailure(utcNow.AddSeconds(40));
+Check(!schedule.IsDue(utcNow.AddMinutes(5)), "Repeated failures bypassed normal polling interval");
+schedule.RequestRefresh();
+schedule.RetryAfterFailure(utcNow.AddMinutes(1));
+Check(schedule.IsDue(utcNow.AddMinutes(1)), "In-flight failure swallowed wake request");
+
+var offline = false;
+var chatReads = 0;
+var claudeReads = 0;
+var wake = new UsageViewModel(() =>
+{
+    chatReads++;
+    if (offline) throw new TimeoutException();
+    return Task.FromResult(snapshot);
+})
+{
+    FetchClaude = () =>
+    {
+        claudeReads++;
+        if (offline) throw new System.Net.Http.HttpRequestException();
+        var current = claudeReads == 1 ? sessionLimit : sessionLimit with { Remaining = 80 };
+        return Task.FromResult(new ClaudeUsageResult([current, weeklyLimit], null, "test@example.com"));
+    }
+};
+await wake.RefreshDueAsync();
+Check(wake.ClaudeCompact == "10% / 25%" && wake.WidgetRemaining == "70%", "Initial overlay readings");
+offline = true;
+wake.RequestWakeRefresh();
+await wake.RefreshDueAsync();
+Check(wake.ClaudeCompact == "10% / 25% !" && wake.WidgetRemaining == "70% !" &&
+    wake.ClaudeUsedLimits.Count == 2 && wake.ClaudeTrayText.Contains("stale"), "Offline wake lost last readings");
+await wake.RefreshDueAsync();
+Check(chatReads == 2 && claudeReads == 2, "Normal timer tick bypassed backoff");
+offline = false;
+wake.RequestWakeRefresh();
+await wake.RefreshDueAsync();
+Check(wake.ClaudeCompact == "20% / 25%" && wake.WidgetRemaining == "70%" &&
+    !wake.TrayText.Contains("stale"), "Wake did not update both providers or clear stale flags");
+Console.WriteLine("PASS: wake refresh, offline taskbar readings, bounded retries and recovery");
+
 var upToDate = new UsageViewModel(null, () => Task.FromResult<AvailableUpdateInfo?>(null));
 await upToDate.CheckForUpdatesManuallyAsync();
 Check(upToDate.UpdateCheckStatus == $"LLM Usage {UpdateCheckService.CurrentVersionText} is up to date." &&
