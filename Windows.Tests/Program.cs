@@ -302,3 +302,11 @@ await upToDate.CheckForUpdatesManuallyAsync();
 Check(upToDate.UpdateCheckStatus == $"LLM Usage {UpdateCheckService.CurrentVersionText} is up to date." &&
     upToDate.UpdateCheckStatusVisibility == System.Windows.Visibility.Visible, "Manual check did not show current version");
 Console.WriteLine("PASS: profile isolation, named Claude limit slots and visible update confirmation");
+
+Check(CodexUsageService.ExistingExecutable(Path.Combine(Path.GetTempPath(), Guid.NewGuid()+".exe")) is null,
+    "A missing saved executable prevented automatic rediscovery");
+if (args.Contains("--verify-installed-codex"))
+{
+    Check(File.Exists(RegisteredCodex.Find()), "Could not resolve installed Codex via package registration");
+    Console.WriteLine("PASS: resolved the current registered Codex executable");
+}

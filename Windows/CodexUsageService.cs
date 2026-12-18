@@ -190,7 +190,7 @@ internal static class CodexUsageService
 
     internal static string FindExecutable()
     {
-        if (AppSettings.CodexExecutablePath is { } selected) return selected;
+        if (ExistingExecutable(AppSettings.CodexExecutablePath) is { } selected) return selected;
         var configured = Environment.GetEnvironmentVariable("CODEX_EXECUTABLE");
         if (!string.IsNullOrWhiteSpace(configured) && File.Exists(configured)) return configured;
 
@@ -209,24 +209,11 @@ internal static class CodexUsageService
             "codex.cmd");
         if (File.Exists(npmCodex)) return npmCodex;
 
-        var windowsApps = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
-            "WindowsApps");
-        try
-        {
-            var packagedCodex = Directory.EnumerateDirectories(windowsApps, "OpenAI.Codex*")
-                .OrderByDescending(Path.GetFileName)
-                .Select(directory => Path.Combine(directory, "app", "resources", "codex.exe"))
-                .FirstOrDefault(File.Exists);
-            if (packagedCodex is not null) return packagedCodex;
-        }
-        catch (Exception error) when (error is UnauthorizedAccessException or IOException)
-        {
-            // Fall back to a Codex CLI installed on PATH.
-        }
-
-        return configured ?? "codex.exe";
+        return RegisteredCodex.Find() ?? "codex.exe";
     }
+
+    internal static string? ExistingExecutable(string? path) => File.Exists(path) ? path : null;
+
 }
 
 internal sealed class CodexSignInRequiredException()
