@@ -8,19 +8,19 @@ See ChatGPT and Claude usage on your Windows taskbar. Click the widget to see li
 
 ## Install on Windows
 
-### [⬇ Download LLM Usage for Windows (x64)](https://github.com/bradjfitz/llm-usage-widget/releases/download/v1.1.8/LLMUsage-Setup-1.1.8.exe)
+### [⬇ Download LLM Usage for Windows (x64)](https://github.com/bradjfitz/llm-usage-widget/releases/download/v1.1.9/LLMUsage-Setup-1.1.9.exe)
 
-**Version 1.1.8 · 50 MiB · .exe** · [Latest release](https://github.com/bradjfitz/llm-usage-widget/releases/latest) · [SHA-256 checksum](https://github.com/bradjfitz/llm-usage-widget/releases/download/v1.1.8/LLMUsage-Setup-1.1.8.exe.sha256)
+**Version 1.1.9 · 50 MiB · .exe** · [Latest release](https://github.com/bradjfitz/llm-usage-widget/releases/latest) · [SHA-256 checksum](https://github.com/bradjfitz/llm-usage-widget/releases/download/v1.1.9/LLMUsage-Setup-1.1.9.exe.sha256)
 
 The installer includes the .NET runtime. You can skip the source code ZIP and build instructions.
 
-1. Open **LLMUsage-Setup-1.1.8.exe** from Downloads. Windows may show an unknown publisher warning because the installer is unsigned. [How to verify your download](UNSIGNED-INSTALL.txt)
+1. Open **LLMUsage-Setup-1.1.9.exe** from Downloads. Windows may show an unknown publisher warning because the installer is unsigned. [How to verify your download](UNSIGNED-INSTALL.txt)
 2. Follow the setup wizard. Select **Codex CLI** for ChatGPT, **Claude Code CLI** for Claude, or both. Setup only offers missing tools and downloads the latest Claude Code release directly from Anthropic.
 3. Leave **Launch LLM Usage** checked and click **Finish**. Look for the widget on your taskbar. You can reopen the app from **Start → LLM Usage**.
 
 ### First-time sign-in
 
-Sign in once for each service you want to track. If your percentages already appear, you're connected. You can close PowerShell after signing in.
+Sign in once for each service you want to track. If your percentages already appear, you're connected. Both sign-in buttons open your default browser.
 
 #### ChatGPT with Codex CLI
 
@@ -31,22 +31,18 @@ Sign in once for each service you want to track. If your percentages already app
 
 #### Claude with Claude Code
 
-1. Open **Start**, search for **Windows PowerShell**, and open a new window. Type the following command and press **Enter**.
-
-   ```powershell
-   claude auth login
-   ```
-
-2. Follow the browser prompts to sign in with your Claude subscription. If you belong to multiple organizations, select the one you want to track when prompted. Authorize Claude Code and follow any instructions to return to PowerShell.
-3. After PowerShell confirms sign-in, click the taskbar widget and open **⚙ Settings → Claude → Refresh Claude**. Close Settings, reopen the dashboard, and check **Claude usage limits** for your session and weekly percentages.
+1. Click the taskbar widget and open **Settings** using the gear in the upper-right corner.
+2. Under **Claude**, select **Sign in with Claude**. The button appears when Claude needs you to sign in. If your limits already appear, you're connected.
+3. In the browser window that opens, sign in with your Claude subscription and authorize Claude Code. If prompted, choose the organization whose usage you want to track.
+4. Return to LLM Usage. The widget refreshes automatically and hides the sign-in button once it can read your usage. Reopen the dashboard to see **Claude usage limits**.
 
 <details>
 <summary>Still seeing blank percentages or a sign-in error?</summary>
 
-- **Command not recognized?** Close any terminal windows opened before setup and open a new PowerShell window. If you skipped a tool, rerun the [Windows installer](#install-on-windows) and select it.
-- **Claude installed but the command still fails?** For the default Windows installation, run `& "$env:USERPROFILE\.local\bin\claude.exe" auth login` in PowerShell.
-- **Check your sign-in.** Run `codex login status` for ChatGPT or `claude auth status --text` for Claude. Choose the subscription sign-in when prompted. API keys use separate billing and do not provide the subscription limits shown here.
+- **Missing Claude Code or Codex?** Run the [Windows installer](#install-on-windows) again and select the missing tool. Reopen LLM Usage and sign in from Settings.
+- **Claude sign-in timed out?** Check that your default browser can open Claude, then select **Sign in with Claude** again. If you already authorized Claude Code, select **Refresh Claude** first.
 - **Codex installed but the widget cannot find it?** Open **Settings → ChatGPT / Codex → CLI details → Choose executable…** and select `codex.exe`.
+- **Optional command-line troubleshooting** — In a new PowerShell window, check your connection with `codex login status` or `claude auth status --text`. You can also start Claude sign-in manually with `claude auth login`, then select **Refresh Claude** in Settings.
 
 See [Codex authentication](https://developers.openai.com/codex/auth/) and [Claude Code sign-in commands](https://code.claude.com/docs/en/cli-reference) for more help.
 
