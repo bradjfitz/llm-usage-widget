@@ -14,6 +14,7 @@ public sealed partial class UsageViewModel
     private DateTimeOffset? claudeUpdated;
     private bool claudeRefreshing;
     public IReadOnlyList<DashboardDay> ClaudeAllowanceDays { get; private set; } = [];
+    public string ClaudeActivityStreak { get; private set; } = "Waiting for allowance history…";
     public string ClaudeAllowanceNote { get; private set; } = "History starts with the first successful reading.";
     private void RecordClaudeAllowance(List<ClaudeLimit> limits, string? path)
     {
@@ -27,9 +28,10 @@ public sealed partial class UsageViewModel
                 history.Save(path);
             }
             ClaudeAllowanceDays = AllowanceChartDays(history);
+            ClaudeActivityStreak = history.EstimatedStreak(DateTime.Today);
             ClaudeAllowanceNote = "Percentage points of weekly allowance · not tokens. Bars: 0–100 points. * Partial coverage. Gaps across midnight or resets are excluded. Tracking requires this app to run.";
         }
-        catch { ClaudeAllowanceDays = []; ClaudeAllowanceNote = "Allowance history could not be saved or the Claude account identity is unavailable."; }
+        catch { ClaudeActivityStreak = "Coverage unknown"; ClaudeAllowanceDays = []; ClaudeAllowanceNote = "Allowance history could not be saved or the Claude account identity is unavailable."; }
         NotifyDashboard(nameof(ClaudeAllowanceDays), nameof(ClaudeAllowanceNote));
     }
     public string ClaudeStatus => claudeStatus;
@@ -67,6 +69,7 @@ public sealed partial class UsageViewModel
         }
         catch (Exception error)
         {
+            ClaudeActivityStreak = "Coverage unknown";
             claudeTrayText = "Claude: unavailable" + (claudeUpdated is not null ? " (stale)" : "");
             claudeStatus = error is InvalidOperationException ? error.Message : "Could not read Claude usage. Retrying automatically.";
             if (claudeUpdated is { } updated) claudeStatus = $"Stale since {updated:h:mm tt}. " + claudeStatus;
@@ -75,7 +78,7 @@ public sealed partial class UsageViewModel
         finally
         {
             claudeRefreshing = false;
-            NotifyDashboard(nameof(TrayText), nameof(WidgetToolTip), nameof(ClaudeTrayText), nameof(ClaudeStatus), nameof(ClaudeCompact), nameof(ClaudeTooltip),
+            NotifyDashboard(nameof(ClaudeActivityStreak), nameof(TrayText), nameof(WidgetToolTip), nameof(ClaudeTrayText), nameof(ClaudeStatus), nameof(ClaudeCompact), nameof(ClaudeTooltip),
                 nameof(ClaudeWeeklyPercentage), nameof(ClaudeWeeklyReset), nameof(ClaudeWeeklySlices));
         }
     }

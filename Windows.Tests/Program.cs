@@ -264,6 +264,16 @@ Check(allowanceHistory.Days[observation.AddDays(1).ToLocalTime().ToString("yyyy-
 var historyRoundTrip = System.Text.Json.JsonSerializer.Deserialize<ClaudeAllowanceHistory>(System.Text.Json.JsonSerializer.Serialize(allowanceHistory))!;
 Check(historyRoundTrip.LastUsed == 7 && historyRoundTrip.Days[dayKey].Consumed == 3.5, "History did not survive serialization");
 Console.WriteLine("PASS: Claude allowance baseline, deltas, resets, gaps, and persistence");
+var streakDay = observation.LocalDateTime.Date;
+Check(historyRoundTrip.EstimatedStreak(streakDay.AddDays(1)) == "1 day · through yesterday", "Midnight baseline extended the streak");
+historyRoundTrip.Record(observation.AddDays(1).AddMinutes(5), 8, cycleReset.AddDays(7));
+Check(historyRoundTrip.EstimatedStreak(streakDay.AddDays(1)) == "2 days · including today", "Observed allowance on consecutive days did not extend the streak");
+Check(historyRoundTrip.EstimatedStreak(streakDay.AddDays(3)).Contains("coverage unknown"), "Missing observations implied confirmed inactivity");
+historyRoundTrip.Record(observation.AddDays(3), 0, cycleReset.AddDays(14));
+Check(historyRoundTrip.EstimatedStreak(streakDay.AddDays(3)).Contains("coverage unknown"), "Allowance reset counted as activity");
+historyRoundTrip.Record(observation.AddDays(3).AddMinutes(5), 1, cycleReset.AddDays(14));
+Check(historyRoundTrip.EstimatedStreak(streakDay.AddDays(3)) == "1 day · including today", "Streak bridged an unobserved day");
+Console.WriteLine("PASS: Claude estimated activity streak from persisted allowance history");
 var bottomTaskbar = WidgetPlacement.OnTaskbar(0,0,1920,1080,0,0,1920,1032,250,36);
 Check(bottomTaskbar.Y == 1038 && bottomTaskbar.Y + 36 <= 1080, "Widget was not centered inside bottom taskbar");
 var upperTaskbar = WidgetPlacement.OnTaskbar(-1920,0,0,1080,-1920,48,0,1080,250,36);

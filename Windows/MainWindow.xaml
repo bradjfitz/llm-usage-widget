@@ -137,7 +137,12 @@
 <TextBlock Margin="0,4,0,8"><Run Text="{Binding Percentage, Mode=OneWay}" FontSize="36" FontWeight="SemiBold"/><Run Text=" % used" FontSize="15" Foreground="{StaticResource SecondaryText}"/></TextBlock>
 <local:DashboardBar Height="14" Accent="#D97757" Slices="{Binding Slices}" />
 </StackPanel></DataTemplate></ItemsControl.ItemTemplate>
-</ItemsControl><TextBlock Text="{Binding ClaudeStatus}" Style="{StaticResource TimingText}" TextWrapping="Wrap" /><TextBlock Text="Only limits reported by your account are shown." Style="{StaticResource TimingText}" TextWrapping="Wrap" /></StackPanel></Border>
+</ItemsControl>
+    <StackPanel Margin="0,8,0,6" ToolTip="Counts consecutive local days with observed increases in weekly Claude allowance. Missing observations can shorten the estimate.">
+        <TextBlock Text="Estimated activity streak" FontWeight="SemiBold" />
+        <TextBlock Text="{Binding ClaudeActivityStreak}" TextWrapping="Wrap" />
+    </StackPanel>
+    <TextBlock Text="{Binding ClaudeStatus}" Style="{StaticResource TimingText}" TextWrapping="Wrap" /><TextBlock Text="Only limits reported by your account are shown." Style="{StaticResource TimingText}" TextWrapping="Wrap" /></StackPanel></Border>
 <Border Visibility="{Binding ClaudeChartVisibility}" Background="#28221F" Padding="10" Margin="15,8" CornerRadius="10"><StackPanel>
                             <TextBlock Text="Claude allowance consumed" FontWeight="SemiBold" Margin="0,14,0,8" />
                             <ItemsControl ItemsSource="{Binding ClaudeAllowanceDays}">

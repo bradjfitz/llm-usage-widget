@@ -45,6 +45,22 @@ internal sealed class ClaudeAllowanceHistory
         foreach (var old in Days.Keys.Where(k => string.CompareOrdinal(k, now.ToLocalTime().AddDays(-90).ToString("yyyy-MM-dd")) < 0).ToArray()) Days.Remove(old);
     }
 
+    internal string EstimatedStreak(DateTime today)
+    {
+        bool Observed(DateTime date) =>
+            Days.TryGetValue(date.ToString("yyyy-MM-dd"), out var day) && day.Consumed > 0;
+
+        var includesToday = Observed(today);
+        var end = includesToday ? today : today.AddDays(-1);
+        var count = 0;
+        while (Observed(end.AddDays(-count))) count++;
+
+        if (count == 0) return "No streak observed · coverage unknown";
+        var unit = count == 1 ? "day" : "days";
+        var period = includesToday ? "including today" : "through yesterday";
+        return $"{count} {unit} · {period}";
+    }
+
     internal static string? StoragePath(string config)
     {
         try
