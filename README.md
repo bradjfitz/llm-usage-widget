@@ -4,33 +4,26 @@ See ChatGPT and Claude usage on your Windows taskbar. Click the widget to see li
 
 ## Install on Windows
 
-### [⬇ Download LLM Usage for Windows (x64)](https://github.com/bradjfitz/llm-usage-widget/releases/download/v1.1.7/LLMUsage-Setup-1.1.7.exe)
+### [⬇ Download LLM Usage for Windows (x64)](https://github.com/bradjfitz/llm-usage-widget/releases/download/v1.1.8/LLMUsage-Setup-1.1.8.exe)
 
-**Version 1.1.7 · 50 MiB · .exe** · [Latest release](https://github.com/bradjfitz/llm-usage-widget/releases/latest) · [SHA-256 checksum](https://github.com/bradjfitz/llm-usage-widget/releases/download/v1.1.7/LLMUsage-Setup-1.1.7.exe.sha256)
+**Version 1.1.8 · 50 MiB · .exe** · [Latest release](https://github.com/bradjfitz/llm-usage-widget/releases/latest) · [SHA-256 checksum](https://github.com/bradjfitz/llm-usage-widget/releases/download/v1.1.8/LLMUsage-Setup-1.1.8.exe.sha256)
 
 The installer includes the .NET runtime. You can skip the source code ZIP and build instructions.
 
-1. Open **LLMUsage-Setup-1.1.7.exe** from Downloads. Windows may show an unknown publisher warning because the installer is unsigned. [How to verify your download](UNSIGNED-INSTALL.txt)
-2. Follow the setup wizard. For ChatGPT usage, leave **Install the official Codex CLI now** selected if prompted.
+1. Open **LLMUsage-Setup-1.1.8.exe** from Downloads. Windows may show an unknown publisher warning because the installer is unsigned. [How to verify your download](UNSIGNED-INSTALL.txt)
+2. Follow the setup wizard. Select **Codex CLI** for ChatGPT, **Claude Code CLI** for Claude, or both. Setup only offers missing tools and downloads the latest Claude Code release directly from Anthropic.
 3. Leave **Launch LLM Usage** checked and click **Finish**. Look for the percentages on your taskbar. You can reopen the app from **Start → LLM Usage**.
-
-<details>
-<summary>Why does setup mention ChatGPT Usage?</summary>
-
-Version 1.1.7 includes an installation notice from the original project. For this edition, use the LLM Usage installer and matching checksum linked above. The Start menu entry is **LLM Usage**.
-
-</details>
 
 ### Connect your accounts
 
 If you're already signed in to the tools below, the widget picks up those sessions automatically.
 
 - **ChatGPT** — Open PowerShell, run [`codex`](https://developers.openai.com/codex/cli/), and choose **Sign in with ChatGPT**.
-- **Claude** — Install [Claude Code](https://code.claude.com/docs/en/quickstart) separately, then run `claude auth login` in PowerShell and sign in to Claude.
+- **Claude** — Open a new PowerShell window and run `claude auth login`. If you skipped Claude Code during setup, follow the [Claude Code installation guide](https://code.claude.com/docs/en/quickstart) first.
 
 ### Update an existing installation
 
-Open **Settings → Check for updates → Update now**. The app checks this repository at startup and every 12 hours. Updates preserve your settings, usage history, and startup preference. Codex CLI updates are separate and optional.
+Open **Settings → Check for updates → Update now**. The app checks this repository at startup and every 12 hours. Updates preserve your settings, usage history, and startup preference. In-app updates skip CLI installation. To add a missing CLI, run the interactive installer again.
 
 ## Features
 
