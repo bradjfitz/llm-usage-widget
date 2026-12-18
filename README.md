@@ -8,13 +8,13 @@ See ChatGPT and Claude usage on your Windows taskbar. Click the widget to see li
 
 ## Install on Windows
 
-### [⬇ Download LLM Usage for Windows (x64)](https://github.com/bradjfitz/llm-usage-widget/releases/download/v1.1.11/LLMUsage-Setup-1.1.11.exe)
+### [⬇ Download LLM Usage for Windows (x64)](https://github.com/bradjfitz/llm-usage-widget/releases/download/v1.1.12/LLMUsage-Setup-1.1.12.exe)
 
-**Version 1.1.11 · 50 MiB · .exe** · [Latest release](https://github.com/bradjfitz/llm-usage-widget/releases/latest) · [SHA-256 checksum](https://github.com/bradjfitz/llm-usage-widget/releases/download/v1.1.11/LLMUsage-Setup-1.1.11.exe.sha256)
+**Version 1.1.12 · 50 MiB · .exe** · [Latest release](https://github.com/bradjfitz/llm-usage-widget/releases/latest) · [SHA-256 checksum](https://github.com/bradjfitz/llm-usage-widget/releases/download/v1.1.12/LLMUsage-Setup-1.1.12.exe.sha256)
 
 The installer includes the .NET runtime. You can skip the source code ZIP and build instructions.
 
-1. Open **LLMUsage-Setup-1.1.11.exe** from Downloads. Windows may show an unknown publisher warning because the installer is unsigned. [How to verify your download](UNSIGNED-INSTALL.txt)
+1. Open **LLMUsage-Setup-1.1.12.exe** from Downloads. Windows may show an unknown publisher warning because the installer is unsigned. [How to verify your download](UNSIGNED-INSTALL.txt)
 2. Follow the setup wizard. Select **Codex CLI** for ChatGPT, **Claude Code CLI** for Claude, or both. Setup only offers missing tools and downloads the latest Claude Code release directly from Anthropic.
 3. Leave **Launch LLM Usage** checked and click **Finish**. Look for the widget on your taskbar. You can reopen the app from **Start → LLM Usage**.
 
@@ -62,6 +62,8 @@ Both actions ask for confirmation because they affect the shared Claude Code or 
 Open **Settings → Check for updates → Update now**. The app checks this repository at startup and every 12 hours. Updates preserve your settings, usage history, and startup preference. In-app updates skip CLI installation. To add a missing CLI, run the interactive installer again.
 
 ## Usage dashboard
+
+Claude’s **Session (5h)** row counts down to the reset time reported by Claude. The clock updates every second while the dashboard is open. **No active session** means Claude reports zero usage with no active reset clock. If usage is above zero and Claude omits the reset time, the widget shows **Reset time unavailable**.
 
 After Windows wakes, LLM Usage checks both accounts. An exclamation mark (`!`) beside a percentage means the reading is stale. The widget retries automatically as your connection recovers. Click **refresh** at the bottom of the dashboard to check both providers immediately.
 
