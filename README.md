@@ -8,13 +8,13 @@ See ChatGPT and Claude usage on your Windows taskbar. Click the widget to see li
 
 ## Install on Windows
 
-### [⬇ Download LLM Usage for Windows (x64)](https://github.com/bradjfitz/llm-usage-widget/releases/download/v1.1.9/LLMUsage-Setup-1.1.9.exe)
+### [⬇ Download LLM Usage for Windows (x64)](https://github.com/bradjfitz/llm-usage-widget/releases/download/v1.1.10/LLMUsage-Setup-1.1.10.exe)
 
-**Version 1.1.9 · 50 MiB · .exe** · [Latest release](https://github.com/bradjfitz/llm-usage-widget/releases/latest) · [SHA-256 checksum](https://github.com/bradjfitz/llm-usage-widget/releases/download/v1.1.9/LLMUsage-Setup-1.1.9.exe.sha256)
+**Version 1.1.10 · 50 MiB · .exe** · [Latest release](https://github.com/bradjfitz/llm-usage-widget/releases/latest) · [SHA-256 checksum](https://github.com/bradjfitz/llm-usage-widget/releases/download/v1.1.10/LLMUsage-Setup-1.1.10.exe.sha256)
 
 The installer includes the .NET runtime. You can skip the source code ZIP and build instructions.
 
-1. Open **LLMUsage-Setup-1.1.9.exe** from Downloads. Windows may show an unknown publisher warning because the installer is unsigned. [How to verify your download](UNSIGNED-INSTALL.txt)
+1. Open **LLMUsage-Setup-1.1.10.exe** from Downloads. Windows may show an unknown publisher warning because the installer is unsigned. [How to verify your download](UNSIGNED-INSTALL.txt)
 2. Follow the setup wizard. Select **Codex CLI** for ChatGPT, **Claude Code CLI** for Claude, or both. Setup only offers missing tools and downloads the latest Claude Code release directly from Anthropic.
 3. Leave **Launch LLM Usage** checked and click **Finish**. Look for the widget on your taskbar. You can reopen the app from **Start → LLM Usage**.
 
@@ -47,6 +47,15 @@ Sign in once for each service you want to track. If your percentages already app
 See [Codex authentication](https://developers.openai.com/codex/auth/) and [Claude Code sign-in commands](https://code.claude.com/docs/en/cli-reference) for more help.
 
 </details>
+
+### Switch accounts or sign out
+
+Open **Settings** from the taskbar widget. Under **Claude** and **ChatGPT / Codex**, look for the signed-in email and, when available, the organization or workspace.
+
+- **Switch account** signs you out of the selected service, then opens your browser. Choose the other account and authorize it. Return to Settings to check the email and workspace. If you cancel in the browser, select the sign-in button to reconnect.
+- **Sign out** disconnects that service and clears its account usage from the widget. The sign-in button appears again.
+
+Both actions ask for confirmation because they affect the shared Claude Code or Codex session on this PC. Local Codex activity reflects the machine's session files and can span multiple accounts.
 
 ### Update an existing installation
 
