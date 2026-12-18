@@ -1,13 +1,13 @@
-CHATGPT USAGE - UNSIGNED INSTALLATION NOTICE
+LLM USAGE - UNSIGNED INSTALLATION NOTICE
 
-This is unofficial community software, not an OpenAI product. This notice
+This is unofficial community software, not an OpenAI or Anthropic product. This notice
 applies to unsigned packages: Windows downloads are not publisher-signed,
 and Mac builds without Developer ID signing are not notarized by Apple.
 Your operating system may warn or refuse to run them. These instructions
 and any source review are not a guarantee of safety.
 
 Only proceed if you trust the project and the exact file you downloaded:
-https://github.com/asetho/ChatGPT-Usage
+https://github.com/bradjfitz/llm-usage-widget
 
 VERIFY YOUR DOWNLOAD FIRST
 
@@ -18,7 +18,7 @@ Mac (Terminal, from the directory containing both downloaded files):
   shasum -a 256 -c ChatGPTUsage-<version>.dmg.sha256
 
 Windows (PowerShell, from the download directory):
-  Get-FileHash .\ChatGPTUsage-Setup-<version>.exe -Algorithm SHA256
+  Get-FileHash .\LLMUsage-Setup-<version>.exe -Algorithm SHA256
 Compare the full hash with the one in the matching .exe.sha256 file.
 Replace <version> with the version you downloaded. Do not proceed if the
 hash differs. A matching checksum detects corruption or mismatched files;
@@ -52,15 +52,15 @@ anyway option is offered, stop; these steps do not override those blocks.
 Microsoft's guidance:
 https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/publish-first-app
 
-CODEX AND YOUR ACCOUNT
+CONNECT YOUR ACCOUNTS ON WINDOWS
 
-The app needs the Codex CLI, signed in for your user account. Windows setup
-can optionally download and run the current official OpenAI CLI installer
-over HTTPS. That separate installer is not pinned to this app's version.
-You can decline and install Codex yourself; do not provide credentials to
-an unexpected prompt. The app asks the local CLI for usage data and does
-not itself read or save sign-in tokens. Codex has its own network, storage,
-and privacy behavior.
+For ChatGPT usage, sign in to Codex with your ChatGPT account. Setup can
+download and run the official OpenAI Codex CLI installer if you choose.
+You can also install Codex separately.
 
-Privacy: https://github.com/asetho/ChatGPT-Usage/blob/main/PRIVACY.md
-Security: https://github.com/asetho/ChatGPT-Usage/blob/main/SECURITY.md
+For Claude usage, install Claude Code separately and run claude auth login.
+LLM Usage reads your local Claude Code session to request usage from
+Anthropic. It may launch Claude Code with empty input to renew that session.
+
+Installation guide:
+https://github.com/bradjfitz/llm-usage-widget#install-on-windows

@@ -14,3 +14,4 @@ Identify the signing status of each platform package accurately. Do not describe
 - Confirm which CLI versions work. The optional official Windows CLI installer is mutable; review its behavior and diagnostics before release. If an immutable dependency is required, design and test version/digest verification before claiming reproducibility.
 - Include the MIT license, signing status and any unsigned notice, prerequisites, privacy/security links, known limitations, version, source commit, and matching checksums in release notes. Keep old artifacts distinct from current ones.
 - Publish only after explicit release approval. A local build, test pass, or commit is not publication approval.
+- After publishing a Windows release, update the README download link, version, file size, installer filename and checksum link. Verify both downloads while signed out and remove obsolete setup notes.
