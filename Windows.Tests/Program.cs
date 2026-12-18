@@ -330,6 +330,10 @@ try
     File.WriteAllText(custom.Identity, """{"oauthAccount":{"accountUuid":"second","organizationUuid":"org"}}""");
     Check(ClaudeAllowanceHistory.StoragePath(custom.Identity) is { } second &&
         second != ClaudeAllowanceHistory.StoragePath(primary.Identity), "Profiles shared history");
+    File.WriteAllText(custom.Identity, """{"oauthAccount":{"accountUuid":"second","organizationUuid":"org","emailAddress":"b@example.com","organizationName":"Team B"}}""");
+    var profile = ClaudeAllowanceHistory.ReadProfile(custom.Identity);
+    Check(profile.Label == "b@example.com\nTeam B" && profile.HistoryPath == ClaudeAllowanceHistory.StoragePath(custom.Identity),
+        "Claude label must use the active profile");
     File.WriteAllText(custom.Identity, "{}");
     Check(ClaudeAllowanceHistory.StoragePath(custom.Identity) is null, "Incomplete identity accepted");
 }
@@ -353,7 +357,7 @@ var claudeModel = new UsageViewModel(null)
     {
         reads++;
         if (!connected) throw new ClaudeSignInRequiredException("Sign in required");
-        return Task.FromResult<(List<ClaudeLimit>, string?)>(([sessionLimit, weeklyLimit], null));
+        return Task.FromResult(new ClaudeUsageResult([sessionLimit, weeklyLimit], null, "team@example.com"));
     },
     SignInToClaude = () => (++attempts) switch
     {
@@ -387,6 +391,52 @@ connected = false;
 await claudeModel.RefreshClaudeNowAsync();
 Check(claudeModel.CanSignInToClaude && claudeModel.ClaudeUsedLimits.Count == 0, "Stale limits after sign-out");
 Console.WriteLine("PASS: Claude login, recovery, duplicate prevention, automatic refresh and launcher detection");
+
+using (var account = System.Text.Json.JsonDocument.Parse("""{"account":{"email":"a@example.com","workspaceName":"Team A"}}"""))
+    Check(CodexUsageService.ReadAccount(account.RootElement) == "a@example.com\nTeam A", "Codex workspace or email missing");
+using (var account = System.Text.Json.JsonDocument.Parse("""{"account":null,"requiresOpenaiAuth":true}"""))
+{
+    try
+    {
+        CodexUsageService.ReadAccount(account.RootElement);
+        throw new Exception("Signed-out Codex account accepted");
+    }
+    catch (CodexSignInRequiredException) { }
+}
+
+var claudeUser = "a@example.com";
+var denyLogout = true;
+var codexLogout = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+var codexLogoutCount = 0;
+var snapshot = new UsageSnapshot(new RateLimitSnapshot { IndividualLimit = new() { RemainingPercent = 30 } },
+    [], null, new AccountUsageResponse(), true);
+var accounts = new UsageViewModel(() => Task.FromResult(snapshot))
+{
+    FetchClaude = () => Task.FromResult(new ClaudeUsageResult([weeklyLimit], null, claudeUser)),
+    SignOutOfClaude = () => denyLogout ? throw new IOException() : Task.CompletedTask,
+    SignInToClaude = () => { claudeUser = "b@example.com"; return Task.CompletedTask; },
+    SignOutOfCodex = () => { codexLogoutCount++; return codexLogout.Task; },
+    SignInToCodex = () => throw new OperationCanceledException()
+};
+await accounts.RefreshClaudeNowAsync();
+await accounts.RefreshAsync();
+await accounts.SignOutOfClaudeAsync(switchAccount: true);
+Check(accounts.ClaudeAccount == "a@example.com" && accounts.ClaudeUsedLimits.Count == 1, "Failed logout switched accounts");
+denyLogout = false;
+await accounts.SignOutOfClaudeAsync(switchAccount: true);
+Check(accounts.ClaudeAccount == "b@example.com" && accounts.ClaudeUsedLimits.Count == 1, "Claude switch missed refresh");
+var switching = accounts.SignOutOfCodexAsync(switchAccount: true);
+await accounts.SignOutOfCodexAsync(switchAccount: false);
+Check(codexLogoutCount == 1 && !accounts.CanChangeChatGptAccount, "Concurrent Codex logout");
+codexLogout.SetResult();
+await switching;
+Check(accounts.CanSignInToCodex && accounts.ChatGptUsedLimits.Count == 0 && accounts.SevenDayTotal == "—" &&
+    accounts.LifetimeVisibility == System.Windows.Visibility.Collapsed, "Canceled switch retained old ChatGPT data");
+Check(accounts.ClaudeAccount == "b@example.com", "Codex logout changed Claude");
+await accounts.SignOutOfClaudeAsync(switchAccount: false);
+Check(accounts.CanSignInToClaude && accounts.ClaudeUsedLimits.Count == 0 && accounts.ClaudeAllowanceDays.Count == 0 &&
+    accounts.ClaudeCompact == "—" && accounts.ClaudeAccountVisibility == System.Windows.Visibility.Collapsed, "Claude data survived logout");
+Console.WriteLine("PASS: account identity, switching, cancellation, failed logout, isolation and duplicate actions");
 
 var upToDate = new UsageViewModel(null, () => Task.FromResult<AvailableUpdateInfo?>(null));
 await upToDate.CheckForUpdatesManuallyAsync();

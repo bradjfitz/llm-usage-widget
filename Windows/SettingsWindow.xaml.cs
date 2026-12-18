@@ -98,6 +98,36 @@ public partial class SettingsWindow : Window
         await usage.CodexExecutableDidChangeAsync();
     }
 
+    private async void SwitchClaude_Click(object sender, RoutedEventArgs e) =>
+        await ChangeAccountAsync(claude: true, switchAccount: true);
+
+    private async void SignOutClaude_Click(object sender, RoutedEventArgs e) =>
+        await ChangeAccountAsync(claude: true, switchAccount: false);
+
+    private async void SwitchChatGpt_Click(object sender, RoutedEventArgs e) =>
+        await ChangeAccountAsync(claude: false, switchAccount: true);
+
+    private async void SignOutChatGpt_Click(object sender, RoutedEventArgs e) =>
+        await ChangeAccountAsync(claude: false, switchAccount: false);
+
+    private async Task ChangeAccountAsync(bool claude, bool switchAccount)
+    {
+        var usage = (UsageViewModel)DataContext;
+        var provider = claude ? "Claude" : "ChatGPT";
+        var cli = claude ? "Claude Code" : "Codex";
+        string CurrentAccount() => claude ? usage.ClaudeAccount : usage.ChatGptAccount;
+        var account = CurrentAccount();
+        var title = switchAccount ? $"Switch {provider} account?" : $"Sign out of {provider}?";
+        var message = $"{account}\n\nThis signs you out of the shared {cli} session on this PC.";
+        if (switchAccount)
+            message += " Choose a different account in your browser. If you cancel there, you’ll stay signed out.";
+        if (System.Windows.MessageBox.Show(this, message, title, MessageBoxButton.YesNo,
+                MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes || account != CurrentAccount()) return;
+
+        if (claude) await usage.SignOutOfClaudeAsync(switchAccount);
+        else await usage.SignOutOfCodexAsync(switchAccount);
+    }
+
     private async void SignInToClaude_Click(object sender, RoutedEventArgs e) =>
         await ((UsageViewModel)DataContext).SignInToClaudeAsync();
 

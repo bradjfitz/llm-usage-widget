@@ -8,6 +8,7 @@ using System.Text.Json;
 namespace ChatGPTUsage.Windows;
 
 internal sealed record ClaudeLimit(string Name, double Remaining, DateTimeOffset? Reset);
+internal sealed record ClaudeUsageResult(List<ClaudeLimit> Limits, string? HistoryPath, string? Account);
 internal sealed class ClaudeSignInRequiredException(string message) : InvalidOperationException(message);
 
 internal static class ClaudeUsageService
@@ -77,7 +78,10 @@ internal static class ClaudeUsageService
         return null;
     }
 
-    internal static Task SignInAsync()
+    internal static Task SignInAsync() => RunAuthAsync("auth login", TimeSpan.FromMinutes(5));
+    internal static Task SignOutAsync() => RunAuthAsync("auth logout", TimeSpan.FromSeconds(30));
+
+    private static Task RunAuthAsync(string command, TimeSpan timeout)
     {
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         var executable = FindLauncher(home,
@@ -86,8 +90,7 @@ internal static class ClaudeUsageService
             Environment.GetEnvironmentVariable("PATH"));
         if (executable is null)
             throw new FileNotFoundException("Claude Code is missing.");
-        return CliCommand.RunAsync(executable, "auth login", captureOutput: false,
-            limit: TimeSpan.FromMinutes(5), workingDirectory: home);
+        return CliCommand.RunAsync(executable, command, captureOutput: false, limit: timeout, workingDirectory: home);
     }
 
     private static async Task RenewSessionAsync()
@@ -148,11 +151,11 @@ internal static class ClaudeUsageService
         throw new ClaudeSignInRequiredException("Open Settings and select Sign in with Claude.");
     }
 
-    internal static async Task<(List<ClaudeLimit> Limits, string? HistoryPath)> FetchAsync()
+    internal static async Task<ClaudeUsageResult> FetchAsync()
     {
         var (path, identityFile) = ProfilePaths(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
             Environment.GetEnvironmentVariable("CLAUDE_CONFIG_DIR"));
-        var historyPath = ClaudeAllowanceHistory.StoragePath(identityFile);
+        var profile = ClaudeAllowanceHistory.ReadProfile(identityFile);
         var token = await ReadAccessTokenAsync(path, RenewSessionAsync);
         using var request = new HttpRequestMessage(HttpMethod.Get, "https://api.anthropic.com/api/oauth/usage");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -165,6 +168,8 @@ internal static class ClaudeUsageService
             throw new InvalidOperationException("Claude is rate-limiting usage checks. Retrying later.");
         if (!response.IsSuccessStatusCode) throw new InvalidOperationException("Claude usage is temporarily unavailable.");
         var limits = Parse(await response.Content.ReadAsStringAsync());
-        return (limits, historyPath == ClaudeAllowanceHistory.StoragePath(identityFile) ? historyPath : null);
+        if (profile != ClaudeAllowanceHistory.ReadProfile(identityFile))
+            throw new ClaudeSignInRequiredException("Claude account changed. Select Refresh Claude in Settings.");
+        return new(limits, profile.HistoryPath, profile.Label);
     }
 }

@@ -46,7 +46,10 @@ public sealed partial class UsageViewModel : INotifyPropertyChanged
     private bool codexSupportsUpdate;
     private bool isCodexBundled;
     private bool codexNeedsSignIn;
-    private bool isSigningInToCodex;
+    private bool isChangingCodexAccount;
+    private string? chatGptAccount;
+    internal Func<Task> SignOutOfCodex { get; init; } = () => CodexUsageService.SignOutAsync(CodexExecutable() ?? throw new System.IO.FileNotFoundException());
+    internal Func<Task> SignInToCodex { get; init; } = () => CodexUsageService.SignInAsync(CodexExecutable() ?? throw new System.IO.FileNotFoundException());
     private string codexSignInMessage = "";
     private int codexSelectionGeneration;
     private DateTimeOffset? nextCodexReleaseRetry;
@@ -120,7 +123,7 @@ public sealed partial class UsageViewModel : INotifyPropertyChanged
     public string? UpdateUrl { get => updateUrl; private set => Set(ref updateUrl, value); }
     public string UpdateInstallStatus { get => updateInstallStatus; private set => Set(ref updateInstallStatus, value); }
     public string UpdateInstallError => updateInstallError;
-    public bool CanInstallUpdate => availableUpdate?.Package is not null && !isInstallingUpdate && !isInstallingCodexUpdate && !isSigningInToCodex && !isSigningInToClaude;
+    public bool CanInstallUpdate => availableUpdate?.Package is not null && !isInstallingUpdate && !isInstallingCodexUpdate && !isChangingCodexAccount && !isChangingClaudeAccount;
     public Visibility InstallUpdateVisibility => availableUpdate?.Package is not null ? Visibility.Visible : Visibility.Collapsed;
     public Visibility UpdateProgressVisibility => isInstallingUpdate ? Visibility.Visible : Visibility.Collapsed;
     public Visibility UpdateInstallErrorVisibility => string.IsNullOrEmpty(updateInstallError) ? Visibility.Collapsed : Visibility.Visible;
@@ -146,13 +149,16 @@ public sealed partial class UsageViewModel : INotifyPropertyChanged
     public string CodexUpdateUrl => availableCodexUpdate?.Url ?? CodexCliUpdateService.Instructions;
     public Visibility CodexUpdateVisibility => availableCodexUpdate is null ? Visibility.Collapsed : Visibility.Visible;
     public Visibility InstallCodexVisibility => codexSupportsUpdate && availableCodexUpdate is not null ? Visibility.Visible : Visibility.Collapsed;
-    public bool CanCheckCodexUpdate => !isCheckingCodexUpdate && !isInstallingCodexUpdate && !isInstallingUpdate && !isSigningInToCodex;
+    public bool CanCheckCodexUpdate => !isCheckingCodexUpdate && !isInstallingCodexUpdate && !isInstallingUpdate && !isChangingCodexAccount;
     public bool CanInstallCodexUpdate => CanCheckCodexUpdate && availableCodexUpdate is not null && codexSupportsUpdate;
     public string CodexUpdateLinkLabel => codexSupportsUpdate ? "View release" : "Update instructions";
-    public Visibility CodexSignInVisibility => codexNeedsSignIn && !isSigningInToCodex ? Visibility.Visible : Visibility.Collapsed;
-    public bool CanSignInToCodex => codexNeedsSignIn && !isRefreshing && !isSigningInToCodex && !isInstallingCodexUpdate && !isInstallingUpdate;
-    public bool CanChooseCodex => !isSigningInToCodex;
-    public string CodexSignInMessage => isSigningInToCodex ? "Finish signing in in your browser." : codexSignInMessage;
+    public Visibility CodexSignInVisibility => codexNeedsSignIn && !isChangingCodexAccount ? Visibility.Visible : Visibility.Collapsed;
+    public string ChatGptAccount => codexNeedsSignIn ? "Signed out" : chatGptAccount ?? "Account unavailable";
+    public Visibility ChatGptAccountVisibility => VisibleWhen(!codexNeedsSignIn && chatGptAccount is not null);
+    public bool CanChangeChatGptAccount => !isRefreshing && !isChangingCodexAccount && !isInstallingCodexUpdate && !isInstallingUpdate;
+    public bool CanSignInToCodex => codexNeedsSignIn && CanChangeChatGptAccount;
+    public bool CanChooseCodex => !isChangingCodexAccount;
+    public string CodexSignInMessage => codexSignInMessage;
     public Visibility CodexSignInMessageVisibility => string.IsNullOrEmpty(CodexSignInMessage) ? Visibility.Collapsed : Visibility.Visible;
 
     public void UpdateFreshnessStatus()
@@ -198,14 +204,15 @@ public sealed partial class UsageViewModel : INotifyPropertyChanged
 
     public async Task SignInToCodexAsync()
     {
-        if (!CanSignInToCodex || CodexExecutable() is not { } path) return;
-        isSigningInToCodex = true;
-        codexSignInMessage = "";
+        if (!CanSignInToCodex) return;
+        isChangingCodexAccount = true;
+        codexSignInMessage = "Finish signing in in your browser.";
         NotifyCodexSignInState();
         try
         {
-            await CodexUsageService.SignInAsync(path);
+            await SignInToCodex();
             codexNeedsSignIn = false;
+            codexSignInMessage = "";
         }
         catch
         {
@@ -213,15 +220,45 @@ public sealed partial class UsageViewModel : INotifyPropertyChanged
         }
         finally
         {
-            isSigningInToCodex = false;
+            isChangingCodexAccount = false;
             NotifyCodexSignInState();
         }
         if (!codexNeedsSignIn) await RefreshAsync();
     }
 
+    internal async Task SignOutOfCodexAsync(bool switchAccount)
+    {
+        if (!CanChangeChatGptAccount || chatGptAccount is null) return;
+        isChangingCodexAccount = true;
+        codexSignInMessage = "Signing out…";
+        NotifyCodexSignInState();
+        try
+        {
+            await SignOutOfCodex();
+            ClearQuota();
+            codexNeedsSignIn = true;
+            codexSignInMessage = "";
+            ErrorMessage = "Sign in with ChatGPT in Settings to see your usage.";
+            RefreshStatus = "";
+            UpdateFreshnessStatus();
+        }
+        catch
+        {
+            codexSignInMessage = "Couldn’t sign out of Codex. Refresh and try again.";
+            return;
+        }
+        finally
+        {
+            isChangingCodexAccount = false;
+            NotifyCodexSignInState();
+        }
+        if (switchAccount) await SignInToCodexAsync();
+    }
+
     private void NotifyCodexSignInState()
     {
         foreach (var name in new[] { nameof(CodexSignInVisibility), nameof(CanSignInToCodex), nameof(CanChooseCodex),
+            nameof(ChatGptAccount), nameof(ChatGptAccountVisibility), nameof(CanChangeChatGptAccount),
             nameof(CodexSignInMessage), nameof(CodexSignInMessageVisibility), nameof(CanInstallUpdate),
             nameof(CanCheckCodexUpdate), nameof(CanInstallCodexUpdate) })
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
@@ -274,6 +311,7 @@ public sealed partial class UsageViewModel : INotifyPropertyChanged
     {
         foreach (var name in new[] { nameof(CodexVersions), nameof(InstalledCodexVersion), nameof(LatestCodexVersion), nameof(CodexUpdateStatus), nameof(CodexUpdateStatusVisibility), nameof(CodexUpdateTitle),
             nameof(CodexUpdateUrl), nameof(CodexUpdateVisibility), nameof(InstallCodexVisibility), nameof(CanCheckCodexUpdate),
+            nameof(CanSignInToCodex), nameof(CanChangeChatGptAccount),
             nameof(CanInstallCodexUpdate), nameof(CodexUpdateLinkLabel), nameof(CanInstallUpdate), nameof(StandaloneCodexOptionsVisibility) })
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
     }
@@ -364,7 +402,7 @@ public sealed partial class UsageViewModel : INotifyPropertyChanged
 
     public async Task InstallCodexUpdateAsync(bool automatically = false)
     {
-        if (isInstallingCodexUpdate || isInstallingUpdate || isSigningInToCodex || !codexSupportsUpdate ||
+        if (isInstallingCodexUpdate || isInstallingUpdate || isChangingCodexAccount || !codexSupportsUpdate ||
             availableCodexUpdate is not { } update || codexUpdatePath is not { } path) return;
         isInstallingCodexUpdate = true;
         codexUpdateStatus = "Updating Codex CLI…";
@@ -401,6 +439,7 @@ public sealed partial class UsageViewModel : INotifyPropertyChanged
 
     private void NotifyUpdateState()
     {
+        NotifyDashboard(nameof(CanChangeClaudeAccount), nameof(CanChangeChatGptAccount), nameof(CanSignInToCodex));
         foreach (var name in new[] { nameof(CanSignInToClaude), nameof(CanInstallUpdate), nameof(InstallUpdateVisibility), nameof(UpdateProgressVisibility), nameof(UpdateInstallError), nameof(UpdateInstallErrorVisibility), nameof(CanCheckForUpdates), nameof(UpdateReleaseTitle), nameof(IsCheckingForUpdates), nameof(UpdateCheckAccessibilityStatus), nameof(CanCheckCodexUpdate), nameof(CanInstallCodexUpdate) })
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
     }
@@ -465,7 +504,7 @@ public sealed partial class UsageViewModel : INotifyPropertyChanged
     {
         _ = RefreshLocalHistoryAsync();
         if (nextCodexReleaseRetry is { } retry && retry <= DateTimeOffset.Now) _ = CheckCodexUpdatesAsync();
-        if (isRefreshing || isInstallingCodexUpdate || isSigningInToCodex) return;
+        if (isRefreshing || isInstallingCodexUpdate || isChangingCodexAccount) return;
 
         var selection = codexSelectionGeneration;
         isRefreshing = true;
@@ -483,9 +522,19 @@ public sealed partial class UsageViewModel : INotifyPropertyChanged
             {
                 if (selection != codexSelectionGeneration) return;
                 quotaFetchedAt = DateTimeOffset.Now;
-                AcceptQuota(partial with { AccountUsage = partial.AccountUsage ?? lastSnapshot?.AccountUsage },
-                    quotaFetchedAt.Value);
+                AcceptQuota(partial, quotaFetchedAt.Value);
                 UpdateFreshnessStatus();
+            }, onAccount: label =>
+            {
+                if (selection != codexSelectionGeneration) return;
+                if (chatGptAccount is not null && label is not null && label != chatGptAccount)
+                {
+                    ClearQuota();
+                    UpdateFreshnessStatus();
+                }
+                chatGptAccount = label;
+                codexNeedsSignIn = false;
+                NotifyCodexSignInState();
             });
             if (selection != codexSelectionGeneration) return;
             var refreshedAt = quotaFetchedAt ?? DateTimeOffset.Now;
@@ -495,8 +544,11 @@ public sealed partial class UsageViewModel : INotifyPropertyChanged
         catch (Exception error)
         {
             if (selection != codexSelectionGeneration) return;
-            codexNeedsSignIn = error is CodexSignInRequiredException;
-            if (codexNeedsSignIn) ClearQuota();
+            if (error is CodexSignInRequiredException)
+            {
+                codexNeedsSignIn = true;
+                ClearQuota();
+            }
             if (!codexNeedsSignIn) codexSignInMessage = "";
             lastRefreshFailed = true;
             var detail = error is TimeoutException
@@ -518,6 +570,7 @@ public sealed partial class UsageViewModel : INotifyPropertyChanged
 
     private void AcceptQuota(UsageSnapshot snapshot, DateTimeOffset refreshedAt)
     {
+        chatGptAccount ??= "Signed in · email unavailable";
         lastSnapshot = snapshot;
 
         lastSuccessfulRefresh = refreshedAt;
@@ -531,6 +584,7 @@ public sealed partial class UsageViewModel : INotifyPropertyChanged
 
     private void ClearQuota()
     {
+        chatGptAccount = null;
         lastSnapshot = null;
         lastSuccessfulRefresh = null;
         showingSavedQuota = false;

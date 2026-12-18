@@ -5,6 +5,17 @@
         Title="LLM Usage Settings" Width="380" SizeToContent="Height" ResizeMode="CanMinimize"
         WindowStartupLocation="CenterScreen" Background="#14171D" Loaded="Window_Loaded" SizeChanged="Window_SizeChanged">
     <Window.Resources>
+        <Style x:Key="AccountLabel" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#E6E8EE" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Margin" Value="0,0,0,8" />
+        </Style>
+        <Style x:Key="AccountButton" TargetType="Button">
+            <Setter Property="Background" Value="#252A33" />
+            <Setter Property="Foreground" Value="#F0F1F4" />
+            <Setter Property="Padding" Value="9,5" />
+            <Setter Property="Margin" Value="0,0,8,8" />
+        </Style>
         <Style x:Key="SectionHeading" TargetType="TextBlock">
             <Setter Property="FontSize" Value="14" />
             <Setter Property="FontWeight" Value="SemiBold" />
@@ -54,6 +65,11 @@
             <TextBlock x:Name="PreferenceError" Visibility="Collapsed" TextWrapping="Wrap" FontSize="12" Foreground="#E9B267" Margin="0,6,0,0" />
             <Separator Background="#414650" Margin="0,14,0,12" />
             <TextBlock Text="Claude" Style="{StaticResource SectionHeading}" />
+            <TextBlock Text="{Binding ClaudeAccount}" Style="{StaticResource AccountLabel}" />
+            <WrapPanel Visibility="{Binding ClaudeAccountVisibility}" IsEnabled="{Binding CanChangeClaudeAccount}">
+                <Button Content="Switch account" Style="{StaticResource AccountButton}" Click="SwitchClaude_Click" />
+                <Button Content="Sign out" Style="{StaticResource AccountButton}" Click="SignOutClaude_Click" />
+            </WrapPanel>
             <Button Content="Sign in with Claude" Click="SignInToClaude_Click" IsEnabled="{Binding CanSignInToClaude}"
                     Visibility="{Binding ClaudeSignInVisibility}" HorizontalAlignment="Left" Margin="0,0,0,8"
                     Padding="9,5" Background="#2563A6" Foreground="White" />
@@ -65,6 +81,11 @@
             <TextBlock Text="Uses your Claude Code sign-in. The chart shows percentage points of weekly allowance consumed." Foreground="#B4B8C0" TextWrapping="Wrap" />
             <Separator Background="#414650" Margin="0,14,0,12" />
             <TextBlock Text="ChatGPT / Codex" Style="{StaticResource SectionHeading}" />
+            <TextBlock Text="{Binding ChatGptAccount}" Style="{StaticResource AccountLabel}" />
+            <WrapPanel Visibility="{Binding ChatGptAccountVisibility}" IsEnabled="{Binding CanChangeChatGptAccount}">
+                <Button Content="Switch account" Style="{StaticResource AccountButton}" Click="SwitchChatGpt_Click" />
+                <Button Content="Sign out" Style="{StaticResource AccountButton}" Click="SignOutChatGpt_Click" />
+            </WrapPanel>
             <Button Content="Sign in with ChatGPT" Click="SignInToCodex_Click" IsEnabled="{Binding CanSignInToCodex}"
                     Visibility="{Binding CodexSignInVisibility}" HorizontalAlignment="Left" Margin="0,0,0,8"
                     Padding="9,5" Background="#2563A6" Foreground="White" />

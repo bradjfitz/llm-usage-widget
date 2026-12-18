@@ -61,7 +61,9 @@ internal sealed class ClaudeAllowanceHistory
         return $"{count} {unit} · {period}";
     }
 
-    internal static string? StoragePath(string config)
+    internal static string? StoragePath(string config) => ReadProfile(config).HistoryPath;
+
+    internal static (string? HistoryPath, string? Label) ReadProfile(string config)
     {
         try
         {
@@ -69,14 +71,15 @@ internal sealed class ClaudeAllowanceHistory
             var account = doc.RootElement.GetProperty("oauthAccount");
             var id = account.GetProperty("accountUuid").GetString();
             var org = account.GetProperty("organizationUuid").GetString();
-            if (string.IsNullOrEmpty(id) || string.IsNullOrEmpty(org)) return null;
+            if (string.IsNullOrEmpty(id) || string.IsNullOrEmpty(org)) return default;
             var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(id + ":" + org)));
-            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "asetho", "ChatGPT Usage", "ClaudeHistory", hash + ".json");
+            var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "asetho", "ChatGPT Usage", "ClaudeHistory", hash + ".json");
+            return (path, AccountLabel.Read(account, "emailAddress", "organizationName"));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException
             or KeyNotFoundException or InvalidOperationException)
         {
-            return null;
+            return default;
         }
     }
     internal static ClaudeAllowanceHistory Load(string path)

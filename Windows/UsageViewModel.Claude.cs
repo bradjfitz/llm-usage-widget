@@ -35,24 +35,74 @@ public sealed partial class UsageViewModel
         NotifyDashboard(nameof(ClaudeAllowanceDays), nameof(ClaudeAllowanceNote));
     }
 
-    internal Func<Task<(List<ClaudeLimit> Limits, string? HistoryPath)>> FetchClaude { get; init; } = ClaudeUsageService.FetchAsync;
+    internal Func<Task<ClaudeUsageResult>> FetchClaude { get; init; } = ClaudeUsageService.FetchAsync;
     internal Func<Task> SignInToClaude { get; init; } = ClaudeUsageService.SignInAsync;
+    internal Func<Task> SignOutOfClaude { get; init; } = ClaudeUsageService.SignOutAsync;
+    private string? claudeAccount;
+    public string ClaudeAccount => claudeNeedsSignIn ? "Signed out" : claudeAccount ?? "Account unavailable";
+    public System.Windows.Visibility ClaudeAccountVisibility => VisibleWhen(!claudeNeedsSignIn && claudeAccount is not null);
     private bool claudeNeedsSignIn;
-    private bool isSigningInToClaude;
+    private bool isChangingClaudeAccount;
     public System.Windows.Visibility ClaudeSignInVisibility => claudeNeedsSignIn
         ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
-    public bool CanRefreshClaude => !claudeRefreshing && !isSigningInToClaude;
-    public bool CanSignInToClaude => claudeNeedsSignIn && CanRefreshClaude && !isInstallingUpdate;
-    public string ClaudeStatus => isSigningInToClaude ? "Finish signing in to Claude in your browser." : claudeStatus;
+    public bool CanRefreshClaude => !claudeRefreshing && !isChangingClaudeAccount;
+    public bool CanChangeClaudeAccount => CanRefreshClaude && !isInstallingUpdate;
+    public bool CanSignInToClaude => claudeNeedsSignIn && CanChangeClaudeAccount;
+    public string ClaudeStatus => claudeStatus;
+
+    internal async Task SignOutOfClaudeAsync(bool switchAccount)
+    {
+        if (!CanChangeClaudeAccount || claudeAccount is null) return;
+        isChangingClaudeAccount = true;
+        claudeStatus = "Signing out…";
+        NotifyClaudeSignInState();
+        try
+        {
+            await SignOutOfClaude();
+            ClearClaudeAccount();
+            claudeStatus = "Select Sign in with Claude to reconnect.";
+        }
+        catch
+        {
+            claudeStatus = "Couldn’t sign out of Claude Code. Refresh and try again.";
+            return;
+        }
+        finally
+        {
+            isChangingClaudeAccount = false;
+            NotifyClaudeSignInState();
+        }
+        if (switchAccount) await SignInToClaudeAsync();
+    }
+
+    private void ClearClaudeAccount()
+    {
+        claudeNeedsSignIn = true;
+        claudeAccount = null;
+        claudeUpdated = null;
+        claudeWeekly = null;
+        ClaudeUsedLimits.Clear();
+        ClaudeLimits.Clear();
+        ClaudeAllowanceDays = [];
+        ClaudeAllowanceNote = "Connect Claude to see allowance history.";
+        ClaudeActivityStreak = "Coverage unknown";
+        claudeCompact = "—";
+        claudeTrayText = "Claude: signed out";
+        NotifyDashboard(nameof(ClaudeAllowanceDays), nameof(ClaudeAllowanceNote), nameof(ClaudeActivityStreak),
+            nameof(TrayText), nameof(WidgetToolTip), nameof(ClaudeTrayText), nameof(ClaudeCompact), nameof(ClaudeTooltip),
+            nameof(ClaudeWeeklyPercentage), nameof(ClaudeWeeklyReset), nameof(ClaudeWeeklySlices));
+    }
 
     internal async Task SignInToClaudeAsync()
     {
         if (!CanSignInToClaude) return;
-        isSigningInToClaude = true;
+        isChangingClaudeAccount = true;
+        claudeStatus = "Finish signing in to Claude in your browser.";
         NotifyClaudeSignInState();
         try
         {
             await SignInToClaude();
+            claudeStatus = "Refreshing Claude…";
         }
         catch (Exception error)
         {
@@ -66,7 +116,7 @@ public sealed partial class UsageViewModel
         }
         finally
         {
-            isSigningInToClaude = false;
+            isChangingClaudeAccount = false;
             NotifyClaudeSignInState();
         }
         await RefreshClaudeNowAsync();
@@ -74,6 +124,7 @@ public sealed partial class UsageViewModel
 
     private void NotifyClaudeSignInState() =>
         NotifyDashboard(nameof(ClaudeStatus), nameof(ClaudeSignInVisibility), nameof(CanSignInToClaude),
+            nameof(ClaudeAccount), nameof(ClaudeAccountVisibility), nameof(CanChangeClaudeAccount),
             nameof(CanRefreshClaude), nameof(CanInstallUpdate));
 
     public string ClaudeCompact => claudeCompact;
@@ -92,7 +143,8 @@ public sealed partial class UsageViewModel
         nextClaudeRefresh = DateTimeOffset.Now.AddMinutes(AppSettings.ClaudeRefreshMinutes);
         try
         {
-            var (limits, historyPath) = await FetchClaude();
+            var (limits, historyPath, label) = await FetchClaude();
+            claudeAccount = label ?? "Signed in · email unavailable";
             claudeNeedsSignIn = false;
             claudeWeekly = limits.FirstOrDefault(limit => limit.Name == "Weekly");
             RecordClaudeAllowance(limits, historyPath);
@@ -112,17 +164,7 @@ public sealed partial class UsageViewModel
         }
         catch (Exception error)
         {
-            if (error is ClaudeSignInRequiredException)
-            {
-                claudeNeedsSignIn = true;
-                claudeUpdated = null;
-                claudeWeekly = null;
-                ClaudeUsedLimits.Clear();
-                ClaudeLimits.Clear();
-                ClaudeAllowanceDays = [];
-                ClaudeAllowanceNote = "Connect Claude to see allowance history.";
-                NotifyDashboard(nameof(ClaudeAllowanceDays), nameof(ClaudeAllowanceNote));
-            }
+            if (error is ClaudeSignInRequiredException) ClearClaudeAccount();
             ClaudeActivityStreak = "Coverage unknown";
             claudeTrayText = "Claude: unavailable" + (claudeUpdated is not null ? " (stale)" : "");
             claudeStatus = error is InvalidOperationException ? error.Message : "Could not read Claude usage. Retrying automatically.";

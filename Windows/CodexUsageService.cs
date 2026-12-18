@@ -17,10 +17,24 @@ internal static class CodexUsageService
         CliCommand.RunAsync(executable, "login", captureOutput: false,
             limit: TimeSpan.FromMinutes(5), workingDirectory: Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
 
+    internal static Task SignOutAsync(string executable) =>
+        CliCommand.RunAsync(executable, "logout", captureOutput: false,
+            limit: TimeSpan.FromSeconds(30), workingDirectory: Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+
+    internal static string? ReadAccount(JsonElement result)
+    {
+        if (result.ValueKind != JsonValueKind.Object || !result.TryGetProperty("account", out var account))
+            return null;
+        if (account.ValueKind == JsonValueKind.Null && result.TryGetProperty("requiresOpenaiAuth", out var required)
+            && required.ValueKind == JsonValueKind.True) throw new CodexSignInRequiredException();
+        if (account.ValueKind != JsonValueKind.Object) return null;
+        return AccountLabel.Read(account, "email", "workspaceName");
+    }
+
     public static async Task<UsageSnapshot> FetchAsync(
         CancellationToken cancellationToken = default,
         TimeSpan? optionalUsageTimeout = null,
-        Action<UsageSnapshot>? onQuota = null)
+        Action<UsageSnapshot>? onQuota = null, Action<string?>? onAccount = null)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(30));
@@ -77,6 +91,7 @@ internal static class CodexUsageService
             RateLimitsResponse? rateLimits = null;
             AccountUsageResponse? accountUsage = null;
             var usageFinished = false;
+            var accountFinished = false;
             string? quotaError = null;
             while (true)
             {
@@ -96,22 +111,25 @@ internal static class CodexUsageService
                 var root = document.RootElement;
                 if (!root.TryGetProperty("id", out var idElement) || !idElement.TryGetInt32(out var id)) continue;
 
-                if (quotaError is not null)
+                if (id == 5)
                 {
-                    if (id != 5) continue;
-                    if (root.TryGetProperty("result", out var account) && account.ValueKind == JsonValueKind.Object &&
-                        account.TryGetProperty("requiresOpenaiAuth", out var requiresAuth) && requiresAuth.ValueKind == JsonValueKind.True &&
-                        account.TryGetProperty("account", out var identity) && identity.ValueKind == JsonValueKind.Null)
-                        throw new CodexSignInRequiredException();
-                    break;
+                    accountFinished = true;
+                    if (root.TryGetProperty("result", out var account))
+                    {
+                        var label = ReadAccount(account);
+                        onAccount?.Invoke(label);
+                    }
+                    if (quotaError is not null || (rateLimits is not null && usageFinished)) break;
+                    continue;
                 }
+                if (quotaError is not null) continue;
 
                 if (root.TryGetProperty("error", out var errorElement))
                 {
                     if (id == 4)
                     {
                         usageFinished = true;
-                        if (rateLimits is not null) break;
+                        if (rateLimits is not null && accountFinished) break;
                         continue;
                     }
                     var detail = errorElement.TryGetProperty("message", out var message)
@@ -120,7 +138,7 @@ internal static class CodexUsageService
                     if (id != 3) throw new InvalidOperationException(detail);
                     // Keep unrelated quota errors separate from a confirmed signed-out account.
                     quotaError = detail;
-                    await WriteAsync(process.StandardInput, new { id = 5, method = "account/read", @params = new { refreshToken = false } });
+                    if (accountFinished) break;
                     usageTimeout.CancelAfter(optionalUsageTimeout ?? TimeSpan.FromSeconds(2));
                     continue;
                 }
@@ -129,6 +147,7 @@ internal static class CodexUsageService
                 if (id == 1)
                 {
                     await WriteAsync(process.StandardInput, new { method = "initialized" });
+                    await WriteAsync(process.StandardInput, new { id = 5, method = "account/read", @params = new { refreshToken = false } });
                     await WriteAsync(process.StandardInput, new { id = 3, method = "account/rateLimits/read" });
                     await WriteAsync(process.StandardInput, new { id = 4, method = "account/usage/read" });
                 }
@@ -151,7 +170,7 @@ internal static class CodexUsageService
                     usageFinished = true;
                 }
 
-                if (rateLimits is not null && usageFinished) break;
+                if (rateLimits is not null && usageFinished && accountFinished) break;
             }
 
             if (quotaError is not null) throw new InvalidOperationException(quotaError);
