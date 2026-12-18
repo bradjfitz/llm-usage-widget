@@ -34,7 +34,48 @@ public sealed partial class UsageViewModel
         catch { ClaudeActivityStreak = "Coverage unknown"; ClaudeAllowanceDays = []; ClaudeAllowanceNote = "Allowance history could not be saved or the Claude account identity is unavailable."; }
         NotifyDashboard(nameof(ClaudeAllowanceDays), nameof(ClaudeAllowanceNote));
     }
-    public string ClaudeStatus => claudeStatus;
+
+    internal Func<Task<(List<ClaudeLimit> Limits, string? HistoryPath)>> FetchClaude { get; init; } = ClaudeUsageService.FetchAsync;
+    internal Func<Task> SignInToClaude { get; init; } = ClaudeUsageService.SignInAsync;
+    private bool claudeNeedsSignIn;
+    private bool isSigningInToClaude;
+    public System.Windows.Visibility ClaudeSignInVisibility => claudeNeedsSignIn
+        ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
+    public bool CanRefreshClaude => !claudeRefreshing && !isSigningInToClaude;
+    public bool CanSignInToClaude => claudeNeedsSignIn && CanRefreshClaude && !isInstallingUpdate;
+    public string ClaudeStatus => isSigningInToClaude ? "Finish signing in to Claude in your browser." : claudeStatus;
+
+    internal async Task SignInToClaudeAsync()
+    {
+        if (!CanSignInToClaude) return;
+        isSigningInToClaude = true;
+        NotifyClaudeSignInState();
+        try
+        {
+            await SignInToClaude();
+        }
+        catch (Exception error)
+        {
+            claudeStatus = error switch
+            {
+                System.IO.FileNotFoundException => "Run the LLM Usage installer and select Claude Code CLI, then try again.",
+                TimeoutException => "Claude sign-in timed out. Select Sign in with Claude to retry.",
+                _ => "Claude sign-in could not finish. Check your default browser and try again."
+            };
+            return;
+        }
+        finally
+        {
+            isSigningInToClaude = false;
+            NotifyClaudeSignInState();
+        }
+        await RefreshClaudeNowAsync();
+    }
+
+    private void NotifyClaudeSignInState() =>
+        NotifyDashboard(nameof(ClaudeStatus), nameof(ClaudeSignInVisibility), nameof(CanSignInToClaude),
+            nameof(CanRefreshClaude), nameof(CanInstallUpdate));
+
     public string ClaudeCompact => claudeCompact;
     public string ClaudeTooltip => "Claude percentage used (5-hour / weekly). " + ClaudeStatus;
     private ClaudeLimit? claudeWeekly;
@@ -45,12 +86,14 @@ public sealed partial class UsageViewModel
         ? [new(weekly.Remaining / 100d, 1)] : [];
     internal async Task RefreshClaudeAsync()
     {
-        if (claudeRefreshing || DateTimeOffset.Now < nextClaudeRefresh) return;
+        if (!CanRefreshClaude || DateTimeOffset.Now < nextClaudeRefresh) return;
         claudeRefreshing = true;
+        NotifyClaudeSignInState();
         nextClaudeRefresh = DateTimeOffset.Now.AddMinutes(AppSettings.ClaudeRefreshMinutes);
         try
         {
-            var (limits, historyPath) = await ClaudeUsageService.FetchAsync();
+            var (limits, historyPath) = await FetchClaude();
+            claudeNeedsSignIn = false;
             claudeWeekly = limits.FirstOrDefault(limit => limit.Name == "Weekly");
             RecordClaudeAllowance(limits, historyPath);
             ClaudeUsedLimits.Clear();
@@ -69,6 +112,17 @@ public sealed partial class UsageViewModel
         }
         catch (Exception error)
         {
+            if (error is ClaudeSignInRequiredException)
+            {
+                claudeNeedsSignIn = true;
+                claudeUpdated = null;
+                claudeWeekly = null;
+                ClaudeUsedLimits.Clear();
+                ClaudeLimits.Clear();
+                ClaudeAllowanceDays = [];
+                ClaudeAllowanceNote = "Connect Claude to see allowance history.";
+                NotifyDashboard(nameof(ClaudeAllowanceDays), nameof(ClaudeAllowanceNote));
+            }
             ClaudeActivityStreak = "Coverage unknown";
             claudeTrayText = "Claude: unavailable" + (claudeUpdated is not null ? " (stale)" : "");
             claudeStatus = error is InvalidOperationException ? error.Message : "Could not read Claude usage. Retrying automatically.";
@@ -78,7 +132,8 @@ public sealed partial class UsageViewModel
         finally
         {
             claudeRefreshing = false;
-            NotifyDashboard(nameof(ClaudeActivityStreak), nameof(TrayText), nameof(WidgetToolTip), nameof(ClaudeTrayText), nameof(ClaudeStatus), nameof(ClaudeCompact), nameof(ClaudeTooltip),
+            NotifyClaudeSignInState();
+            NotifyDashboard(nameof(ClaudeActivityStreak), nameof(TrayText), nameof(WidgetToolTip), nameof(ClaudeTrayText), nameof(ClaudeCompact), nameof(ClaudeTooltip),
                 nameof(ClaudeWeeklyPercentage), nameof(ClaudeWeeklyReset), nameof(ClaudeWeeklySlices));
         }
     }

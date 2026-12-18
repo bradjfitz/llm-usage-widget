@@ -120,7 +120,7 @@ public sealed partial class UsageViewModel : INotifyPropertyChanged
     public string? UpdateUrl { get => updateUrl; private set => Set(ref updateUrl, value); }
     public string UpdateInstallStatus { get => updateInstallStatus; private set => Set(ref updateInstallStatus, value); }
     public string UpdateInstallError => updateInstallError;
-    public bool CanInstallUpdate => availableUpdate?.Package is not null && !isInstallingUpdate && !isInstallingCodexUpdate && !isSigningInToCodex;
+    public bool CanInstallUpdate => availableUpdate?.Package is not null && !isInstallingUpdate && !isInstallingCodexUpdate && !isSigningInToCodex && !isSigningInToClaude;
     public Visibility InstallUpdateVisibility => availableUpdate?.Package is not null ? Visibility.Visible : Visibility.Collapsed;
     public Visibility UpdateProgressVisibility => isInstallingUpdate ? Visibility.Visible : Visibility.Collapsed;
     public Visibility UpdateInstallErrorVisibility => string.IsNullOrEmpty(updateInstallError) ? Visibility.Collapsed : Visibility.Visible;
@@ -401,7 +401,7 @@ public sealed partial class UsageViewModel : INotifyPropertyChanged
 
     private void NotifyUpdateState()
     {
-        foreach (var name in new[] { nameof(CanInstallUpdate), nameof(InstallUpdateVisibility), nameof(UpdateProgressVisibility), nameof(UpdateInstallError), nameof(UpdateInstallErrorVisibility), nameof(CanCheckForUpdates), nameof(UpdateReleaseTitle), nameof(IsCheckingForUpdates), nameof(UpdateCheckAccessibilityStatus), nameof(CanCheckCodexUpdate), nameof(CanInstallCodexUpdate) })
+        foreach (var name in new[] { nameof(CanSignInToClaude), nameof(CanInstallUpdate), nameof(InstallUpdateVisibility), nameof(UpdateProgressVisibility), nameof(UpdateInstallError), nameof(UpdateInstallErrorVisibility), nameof(CanCheckForUpdates), nameof(UpdateReleaseTitle), nameof(IsCheckingForUpdates), nameof(UpdateCheckAccessibilityStatus), nameof(CanCheckCodexUpdate), nameof(CanInstallCodexUpdate) })
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
     }
 

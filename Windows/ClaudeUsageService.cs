@@ -8,6 +8,8 @@ using System.Text.Json;
 namespace ChatGPTUsage.Windows;
 
 internal sealed record ClaudeLimit(string Name, double Remaining, DateTimeOffset? Reset);
+internal sealed class ClaudeSignInRequiredException(string message) : InvalidOperationException(message);
+
 internal static class ClaudeUsageService
 {
     private static readonly HttpClient Client = new(new HttpClientHandler { AllowAutoRedirect = false })
@@ -50,6 +52,43 @@ internal static class ClaudeUsageService
 
     internal static string Compact(List<ClaudeLimit> limits) =>
         $"{WindowUsage(limits, "Session (5h)", "0")} / {WindowUsage(limits, "Weekly", "0")}";
+
+    internal static string? FindLauncher(string home, string localData, string roamingData, string? path)
+    {
+        var candidates = new[]
+        {
+            Path.Combine(home, ".local", "bin", "claude.exe"),
+            Path.Combine(localData, "Microsoft", "WinGet", "Links", "claude.exe"),
+            Path.Combine(roamingData, "npm", "claude.cmd")
+        };
+        foreach (var candidate in candidates)
+            if (File.Exists(candidate)) return candidate;
+
+        foreach (var entry in (path ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
+        {
+            var directory = entry.Trim().Trim('"');
+            if (!Path.IsPathFullyQualified(directory)) continue;
+            foreach (var name in new[] { "claude.exe", "claude.cmd" })
+            {
+                var candidate = Path.Combine(directory, name);
+                if (File.Exists(candidate)) return candidate;
+            }
+        }
+        return null;
+    }
+
+    internal static Task SignInAsync()
+    {
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var executable = FindLauncher(home,
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            Environment.GetEnvironmentVariable("PATH"));
+        if (executable is null)
+            throw new FileNotFoundException("Claude Code is missing.");
+        return CliCommand.RunAsync(executable, "auth login", captureOutput: false,
+            limit: TimeSpan.FromMinutes(5), workingDirectory: home);
+    }
 
     private static async Task RenewSessionAsync()
     {
@@ -106,7 +145,7 @@ internal static class ClaudeUsageService
             // Empty input can yield a nonzero exit even after successful renewal. Re-read the file.
             if (attempt == 0) await renew();
         }
-        throw new InvalidOperationException("Sign in to Claude Code with claude auth login, then refresh Claude.");
+        throw new ClaudeSignInRequiredException("Open Settings and select Sign in with Claude.");
     }
 
     internal static async Task<(List<ClaudeLimit> Limits, string? HistoryPath)> FetchAsync()
@@ -121,7 +160,7 @@ internal static class ClaudeUsageService
         request.Headers.UserAgent.ParseAdd("claude-code/2.1.114");
         using var response = await Client.SendAsync(request);
         if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
-            throw new InvalidOperationException("Claude sign-in expired or lacks access. Run claude auth login, then wait for refresh.");
+            throw new ClaudeSignInRequiredException("Claude sign-in expired or lacks access. Reconnect in Settings.");
         if (response.StatusCode == HttpStatusCode.TooManyRequests)
             throw new InvalidOperationException("Claude is rate-limiting usage checks. Retrying later.");
         if (!response.IsSuccessStatusCode) throw new InvalidOperationException("Claude usage is temporarily unavailable.");

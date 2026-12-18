@@ -98,6 +98,9 @@ public partial class SettingsWindow : Window
         await usage.CodexExecutableDidChangeAsync();
     }
 
+    private async void SignInToClaude_Click(object sender, RoutedEventArgs e) =>
+        await ((UsageViewModel)DataContext).SignInToClaudeAsync();
+
     private async void SignInToCodex_Click(object sender, RoutedEventArgs e) =>
         await ((UsageViewModel)DataContext).SignInToCodexAsync();
 

@@ -267,7 +267,7 @@ try
         await ClaudeUsageService.ReadAccessTokenAsync(sessionFile, () => { renewals++; return Task.CompletedTask; });
         throw new Exception("Expired token returned after unsuccessful renewal");
     }
-    catch (InvalidOperationException error) when (error.Message.Contains("claude auth login"))
+    catch (ClaudeSignInRequiredException)
     {
         Check(renewals == 2, "Repeated failed renewal in a single refresh");
     }
@@ -313,6 +313,15 @@ var profileHome = Directory.CreateTempSubdirectory("usage-profile-test").FullNam
 try
 {
     var customDirectory = Directory.CreateDirectory(Path.Combine(profileHome, "second")).FullName;
+    Check(ClaudeUsageService.FindLauncher(profileHome, profileHome, profileHome, customDirectory) is null, "Missing launcher");
+    var shim = Path.Combine(customDirectory, "claude.cmd");
+    File.WriteAllText(shim, "@echo off\r\nif \"%*\"==\"auth login\" exit /b 0\r\nexit /b 1\r\n");
+    Check(ClaudeUsageService.FindLauncher(profileHome, profileHome, profileHome, customDirectory) == shim, "PATH launcher");
+    await CliCommand.RunAsync(shim, "auth login", captureOutput: false, limit: TimeSpan.FromSeconds(10));
+    var nativeBin = Directory.CreateDirectory(Path.Combine(profileHome, ".local", "bin")).FullName;
+    var native = Path.Combine(nativeBin, "claude.exe");
+    File.WriteAllText(native, "");
+    Check(ClaudeUsageService.FindLauncher(profileHome, profileHome, profileHome, customDirectory) == native, "Native launcher priority");
     var primary = ClaudeUsageService.ProfilePaths(profileHome, null);
     var custom = ClaudeUsageService.ProfilePaths(profileHome, customDirectory);
     File.WriteAllText(primary.Identity, """{"oauthAccount":{"accountUuid":"first","organizationUuid":"org"}}""");
@@ -333,6 +342,51 @@ Check(ClaudeUsageService.Compact([modelWeekly, weeklyLimit]) == "— / 25%", "Mi
 Check(ClaudeUsageService.Compact([modelWeekly, sessionLimit]) == "10% / —", "Missing weekly slot");
 Check(ClaudeUsageService.Compact([weeklyLimit, sessionLimit]) == "10% / 25%", "Reordered slots");
 Check(ClaudeUsageService.Compact([modelWeekly]) == "— / —", "Model-specific limit filled general slot");
+
+var authorization = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+var attempts = 0;
+var reads = 0;
+var connected = false;
+var claudeModel = new UsageViewModel(null)
+{
+    FetchClaude = () =>
+    {
+        reads++;
+        if (!connected) throw new ClaudeSignInRequiredException("Sign in required");
+        return Task.FromResult<(List<ClaudeLimit>, string?)>(([sessionLimit, weeklyLimit], null));
+    },
+    SignInToClaude = () => (++attempts) switch
+    {
+        1 => throw new FileNotFoundException(),
+        2 => throw new TimeoutException(),
+        3 => throw new IOException("private CLI output"),
+        _ => authorization.Task
+    }
+};
+await claudeModel.RefreshClaudeNowAsync();
+Check(claudeModel.CanSignInToClaude && claudeModel.ClaudeSignInVisibility == System.Windows.Visibility.Visible,
+    "Missing Claude sign-in action");
+await claudeModel.SignInToClaudeAsync();
+Check(claudeModel.ClaudeStatus.Contains("installer"), "Missing Claude Code setup guidance");
+await claudeModel.SignInToClaudeAsync();
+Check(claudeModel.ClaudeStatus.Contains("timed out") && claudeModel.CanSignInToClaude, "Cannot retry sign-in");
+await claudeModel.SignInToClaudeAsync();
+Check(!claudeModel.ClaudeStatus.Contains("private CLI output"), "Exposed CLI output");
+var pendingLogin = claudeModel.SignInToClaudeAsync();
+Check(!claudeModel.CanSignInToClaude && !claudeModel.CanRefreshClaude && claudeModel.ClaudeStatus.Contains("browser"),
+    "Sign-in state missing");
+await claudeModel.SignInToClaudeAsync();
+await claudeModel.RefreshClaudeNowAsync();
+Check(attempts == 4 && reads == 1, "Overlapping Claude requests during browser sign-in");
+connected = true;
+authorization.SetResult();
+await pendingLogin;
+Check(reads == 2 && claudeModel.ClaudeCompact == "10% / 25%" && !claudeModel.CanSignInToClaude &&
+    claudeModel.ClaudeSignInVisibility == System.Windows.Visibility.Collapsed, "No automatic refresh after sign-in");
+connected = false;
+await claudeModel.RefreshClaudeNowAsync();
+Check(claudeModel.CanSignInToClaude && claudeModel.ClaudeUsedLimits.Count == 0, "Stale limits after sign-out");
+Console.WriteLine("PASS: Claude login, recovery, duplicate prevention, automatic refresh and launcher detection");
 
 var upToDate = new UsageViewModel(null, () => Task.FromResult<AvailableUpdateInfo?>(null));
 await upToDate.CheckForUpdatesManuallyAsync();

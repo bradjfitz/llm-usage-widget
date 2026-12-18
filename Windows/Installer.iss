@@ -132,11 +132,11 @@ begin
   if not (NeedCodex or NeedClaude) then Exit;
 
   Instructions := 'Select the tools to download from their publishers. You can also install them later. ' +
-    'After setup, open a new PowerShell window to sign in.' + #13#10;
+    'After setup, click the taskbar widget and open Settings to sign in.' + #13#10;
   if NeedCodex then
-    Instructions := Instructions + #13#10 + 'ChatGPT: run codex and sign in with ChatGPT.';
+    Instructions := Instructions + #13#10 + 'ChatGPT: select Sign in with ChatGPT.';
   if NeedClaude then
-    Instructions := Instructions + #13#10 + 'Claude: run claude auth login.';
+    Instructions := Instructions + #13#10 + 'Claude: select Sign in with Claude.';
 
   ToolsPage := CreateInputOptionPage(wpSelectDir, 'Connect your accounts',
     'Choose the tools LLM Usage needs to display your usage limits.', Instructions, False, False);

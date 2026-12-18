@@ -59,7 +59,8 @@ download and run the official OpenAI Codex CLI installer if you choose.
 You can also install Codex separately.
 
 For Claude usage, setup can install the latest Claude Code CLI from
-Anthropic. Open a new PowerShell window and run claude auth login.
+Anthropic. Open Settings, select Sign in with Claude, and finish signing
+in through your browser.
 LLM Usage reads your local Claude Code session to request usage from
 Anthropic. It may launch Claude Code with empty input to renew that session.
 

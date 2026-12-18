@@ -14,7 +14,7 @@ internal static class CodexUsageService
     };
 
     internal static Task SignInAsync(string executable) =>
-        CodexCliCommand.RunAsync(executable, "login", captureOutput: false,
+        CliCommand.RunAsync(executable, "login", captureOutput: false,
             limit: TimeSpan.FromMinutes(5), workingDirectory: Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
 
     public static async Task<UsageSnapshot> FetchAsync(

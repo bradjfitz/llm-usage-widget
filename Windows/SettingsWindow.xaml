@@ -54,12 +54,15 @@
             <TextBlock x:Name="PreferenceError" Visibility="Collapsed" TextWrapping="Wrap" FontSize="12" Foreground="#E9B267" Margin="0,6,0,0" />
             <Separator Background="#414650" Margin="0,14,0,12" />
             <TextBlock Text="Claude" Style="{StaticResource SectionHeading}" />
+            <Button Content="Sign in with Claude" Click="SignInToClaude_Click" IsEnabled="{Binding CanSignInToClaude}"
+                    Visibility="{Binding ClaudeSignInVisibility}" HorizontalAlignment="Left" Margin="0,0,0,8"
+                    Padding="9,5" Background="#2563A6" Foreground="White" />
             <TextBlock Text="{Binding ClaudeStatus}" Foreground="#B4B8C0" TextWrapping="Wrap" />
             <CheckBox x:Name="ClaudeChartCheckBox" Content="Show daily allowance consumed chart" Foreground="#E6E8EE" Margin="0,8,0,6" Click="ClaudeSettings_Click" />
             <TextBlock Text="Refresh interval (minutes, minimum 5)" Foreground="#E6E8EE" />
             <DockPanel><TextBlock x:Name="RefreshValue" DockPanel.Dock="Right" Foreground="#E6E8EE" Width="35" /><Slider x:Name="ClaudeRefreshSlider" Minimum="5" Maximum="30" TickFrequency="5" IsSnapToTickEnabled="True" ValueChanged="ClaudeRefresh_Changed" AutomationProperties.Name="Claude refresh minutes" /></DockPanel>
-            <WrapPanel Margin="0,8,0,6"><Button Content="Refresh Claude" Click="RefreshClaude_Click" Padding="8,4" Margin="0,0,8,0" /><Button Content="Open Claude usage" Click="OpenClaude_Click" Padding="8,4" /></WrapPanel>
-            <TextBlock Text="Uses your local Claude Code sign-in. To reconnect, run claude auth login in a terminal. The chart measures allowance points, not tokens." Foreground="#B4B8C0" TextWrapping="Wrap" />
+            <WrapPanel Margin="0,8,0,6"><Button Content="Refresh Claude" Click="RefreshClaude_Click" IsEnabled="{Binding CanRefreshClaude}" Padding="8,4" Margin="0,0,8,0" /><Button Content="Open Claude usage" Click="OpenClaude_Click" Padding="8,4" /></WrapPanel>
+            <TextBlock Text="Uses your Claude Code sign-in. The chart shows percentage points of weekly allowance consumed." Foreground="#B4B8C0" TextWrapping="Wrap" />
             <Separator Background="#414650" Margin="0,14,0,12" />
             <TextBlock Text="ChatGPT / Codex" Style="{StaticResource SectionHeading}" />
             <Button Content="Sign in with ChatGPT" Click="SignInToCodex_Click" IsEnabled="{Binding CanSignInToCodex}"
