@@ -58,7 +58,8 @@ For ChatGPT usage, sign in to Codex with your ChatGPT account. Setup can
 download and run the official OpenAI Codex CLI installer if you choose.
 You can also install Codex separately.
 
-For Claude usage, install Claude Code separately and run claude auth login.
+For Claude usage, setup can install the latest Claude Code CLI from
+Anthropic. Open a new PowerShell window and run claude auth login.
 LLM Usage reads your local Claude Code session to request usage from
 Anthropic. It may launch Claude Code with empty input to renew that session.
 

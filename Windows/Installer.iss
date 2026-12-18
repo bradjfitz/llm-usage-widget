@@ -47,7 +47,8 @@ Filename: "{app}\{#MyAppExeName}"; Description: "Launch {#MyAppName}"; Flags: no
 
 [Code]
 var
-  CodexInstallPage: TInputOptionWizardPage;
+  ToolsPage: TInputOptionWizardPage;
+  CodexOption, ClaudeOption: Integer;
   IsUpgrade: Boolean;
 
 const
@@ -61,6 +62,26 @@ const
     '} finally {' + #13#10 +
     '  Stop-Transcript' + #13#10 +
     '}' + #13#10;
+
+  ClaudeInstallScript =
+    '$ErrorActionPreference = ''Stop''' + #13#10 +
+    '$ProgressPreference = ''SilentlyContinue''' + #13#10 +
+    '$installer = Join-Path $PSScriptRoot ''anthropic-install.ps1''' + #13#10 +
+    'Invoke-WebRequest -UseBasicParsing -Uri ''https://claude.ai/install.ps1'' -OutFile $installer' + #13#10 +
+    '& $installer latest' + #13#10;
+
+function IsClaudeCodeInstalled: Boolean;
+var
+  SearchPath: String;
+begin
+  SearchPath := GetEnv('PATH');
+  Result :=
+    FileExists(ExpandConstant('{userprofile}\.local\bin\claude.exe')) or
+    FileExists(ExpandConstant('{localappdata}\Microsoft\WinGet\Links\claude.exe')) or
+    FileExists(ExpandConstant('{userappdata}\npm\claude.cmd')) or
+    (FileSearch('claude.exe', SearchPath) <> '') or
+    (FileSearch('claude.cmd', SearchPath) <> '');
+end;
 
 function IsCodexCliInstalled: Boolean;
 var
@@ -98,37 +119,50 @@ begin
 end;
 
 procedure InitializeWizard;
+var
+  NeedCodex, NeedClaude: Boolean;
+  Instructions: String;
 begin
-  { An app update must not install a separate prerequisite without a new choice. }
-  if (not IsCompanionUpdate) and (not IsCodexCliInstalled) then
+  CodexOption := -1;
+  ClaudeOption := -1;
+  if IsCompanionUpdate then Exit;
+
+  NeedCodex := not IsCodexCliInstalled;
+  NeedClaude := (not WizardSilent) and (not IsClaudeCodeInstalled);
+  if not (NeedCodex or NeedClaude) then Exit;
+
+  Instructions := 'Select the tools to download from their publishers. You can also install them later. ' +
+    'After setup, open a new PowerShell window to sign in.' + #13#10;
+  if NeedCodex then
+    Instructions := Instructions + #13#10 + 'ChatGPT: run codex and sign in with ChatGPT.';
+  if NeedClaude then
+    Instructions := Instructions + #13#10 + 'Claude: run claude auth login.';
+
+  ToolsPage := CreateInputOptionPage(wpSelectDir, 'Connect your accounts',
+    'Choose the tools LLM Usage needs to display your usage limits.', Instructions, False, False);
+  if NeedCodex then
   begin
-    CodexInstallPage := CreateInputOptionPage(
-      wpSelectDir,
-      'Codex CLI required',
-      'LLM Usage uses Codex CLI to read ChatGPT account usage.',
-      'Codex CLI was not found for this Windows account. Setup can install the official CLI now. You may need to run codex once after setup to sign in with ChatGPT.',
-      False,
-      False);
-    CodexInstallPage.Add('Install the official Codex CLI now (recommended)');
-    CodexInstallPage.Values[0] := True;
+    CodexOption := ToolsPage.Add('Install the official Codex CLI for ChatGPT');
+    ToolsPage.Values[CodexOption] := True;
+  end;
+  if NeedClaude then
+  begin
+    ClaudeOption := ToolsPage.Add('Install the latest Claude Code CLI from Anthropic');
+    ToolsPage.Values[ClaudeOption] := True;
   end;
 end;
 
 function NextButtonClick(CurPageID: Integer): Boolean;
 begin
   Result := True;
-  if (CodexInstallPage <> nil) and
-     (CurPageID = CodexInstallPage.ID) and
-     (not CodexInstallPage.Values[0]) then
-  begin
+  if (ToolsPage = nil) or (CurPageID <> ToolsPage.ID) then Exit;
+  if (CodexOption >= 0) and (not ToolsPage.Values[CodexOption]) and (not IsCodexCliInstalled) then
     Result := MsgBox(
       'Without Codex CLI, LLM Usage cannot display ChatGPT limits. Continue without installing it?',
-      mbConfirmation,
-      MB_YESNO) = IDYES;
-  end;
+      mbConfirmation, MB_YESNO) = IDYES;
 end;
 
-function PrepareToInstall(var NeedsRestart: Boolean): String;
+function RunToolInstaller(const ToolName, ScriptName, Script: String): String;
 var
   InstallScriptPath: String;
   PowerShellPath: String;
@@ -136,45 +170,51 @@ var
   ResultCode: Integer;
 begin
   Result := '';
-  if (CodexInstallPage = nil) or
-     (not CodexInstallPage.Values[0]) or
-     IsCodexCliInstalled then
+  InstallScriptPath := ExpandConstant('{tmp}\') + ScriptName;
+  if not SaveStringToFile(InstallScriptPath, Script, False) then
   begin
-    Exit;
-  end;
-
-  InstallScriptPath := ExpandConstant('{tmp}\install-codex-cli.ps1');
-  if not SaveStringToFile(InstallScriptPath, CodexInstallScript, False) then
-  begin
-    Result :=
-      'Setup could not prepare the Codex CLI installer. Go back and retry, ' +
-      'or install Codex CLI manually before viewing ChatGPT usage in LLM Usage.';
+    Result := 'Setup could not prepare the ' + ToolName + ' installer. Go back and retry or deselect it.';
     Exit;
   end;
 
   PowerShellPath := ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe');
   PowerShellParams :=
-    '-NoLogo -NoProfile -ExecutionPolicy Bypass -File "' + InstallScriptPath + '"';
+    '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + InstallScriptPath + '"';
 
   if (not Exec(PowerShellPath, PowerShellParams, '', SW_HIDE,
       ewWaitUntilTerminated, ResultCode)) or (ResultCode <> 0) then
   begin
-    Log(Format('Codex CLI installer failed with exit code %d.', [ResultCode]));
-    Result :=
-      'Codex CLI could not be installed. Check your internet connection and try again, ' +
-      'or go back and continue without it. ChatGPT limits will be unavailable until Codex CLI is installed. ' +
-      'Details were saved to ' +
-      ExpandConstant('{localappdata}\Temp\ChatGPTUsage-CodexInstall.log') + '.';
-    Exit;
+    Log(Format('%s installer failed with exit code %d.', [ToolName, ResultCode]));
+    Result := ToolName + ' could not be installed. Check your connection and retry, ' +
+      'or go back and deselect it to install it later.';
   end;
+end;
 
-  if not IsCodexCliInstalled then
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  Result := '';
+  if ToolsPage = nil then Exit;
+
+  if (CodexOption >= 0) and ToolsPage.Values[CodexOption] and (not IsCodexCliInstalled) then
   begin
-    Result :=
-      'The Codex installer completed, but Codex CLI could not be found. ' +
-      'Go back and retry, or install Codex CLI manually before viewing ChatGPT usage in LLM Usage.';
-    Exit;
+    Result := RunToolInstaller('Codex CLI', 'install-codex-cli.ps1', CodexInstallScript);
+    if Result <> '' then
+    begin
+      Result := Result + ' See ' + ExpandConstant('{localappdata}\Temp\ChatGPTUsage-CodexInstall.log') + ' for details.';
+      Exit;
+    end;
+    if not IsCodexCliInstalled then
+    begin
+      Result := 'Setup could not find Codex CLI after installation. Go back and retry or deselect it.';
+      Exit;
+    end;
+    DeleteFile(ExpandConstant('{localappdata}\Temp\ChatGPTUsage-CodexInstall.log'));
   end;
 
-  DeleteFile(ExpandConstant('{localappdata}\Temp\ChatGPTUsage-CodexInstall.log'));
+  if (ClaudeOption >= 0) and ToolsPage.Values[ClaudeOption] and (not IsClaudeCodeInstalled) then
+  begin
+    Result := RunToolInstaller('Claude Code', 'install-claude-code.ps1', ClaudeInstallScript);
+    if (Result = '') and (not IsClaudeCodeInstalled) then
+      Result := 'Setup could not find Claude Code after installation. Go back and retry or deselect it.';
+  end;
 end;
