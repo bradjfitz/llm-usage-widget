@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using System.Net;
 using System.Net.Http;
@@ -50,18 +51,72 @@ internal static class ClaudeUsageService
     internal static string Compact(List<ClaudeLimit> limits) =>
         $"{WindowUsage(limits, "Session (5h)", "0")} / {WindowUsage(limits, "Weekly", "0")}";
 
+    private static async Task RenewSessionAsync()
+    {
+        var executable = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+            ".local", "bin", "claude.exe");
+        if (!File.Exists(executable)) return;
+
+        // Let Claude Code handle renewal and credential rotation. Never submit a prompt.
+        var start = new ProcessStartInfo(executable)
+        {
+            ArgumentList = { "-p", "--strict-mcp-config", "--setting-sources", "" },
+            WorkingDirectory = Path.GetTempPath(),
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        };
+        try
+        {
+            using var process = Process.Start(start);
+            if (process is null) return;
+            process.StandardInput.Close();
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            try
+            {
+                await Task.WhenAll(process.StandardOutput.BaseStream.CopyToAsync(Stream.Null, timeout.Token),
+                    process.StandardError.BaseStream.CopyToAsync(Stream.Null, timeout.Token),
+                    process.WaitForExitAsync(timeout.Token));
+            }
+            catch (OperationCanceledException)
+            {
+                if (!process.HasExited) process.Kill(entireProcessTree: true);
+            }
+        }
+        catch (Exception error) when (error is System.ComponentModel.Win32Exception or IOException or InvalidOperationException)
+        {
+            // Fall back to the usual sign-in message if the native CLI cannot run.
+        }
+    }
+
+    internal static async Task<string> ReadAccessTokenAsync(string path, Func<Task> renew)
+    {
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            if (!File.Exists(path)) break;
+            using var credentials = JsonDocument.Parse(await File.ReadAllTextAsync(path));
+            if (!credentials.RootElement.TryGetProperty("claudeAiOauth", out var auth) ||
+                !auth.TryGetProperty("accessToken", out var token) || string.IsNullOrWhiteSpace(token.GetString())) break;
+            if (!auth.TryGetProperty("expiresAt", out var expiry) || expiry.ValueKind != JsonValueKind.Number ||
+                !expiry.TryGetInt64(out var milliseconds) || milliseconds > DateTimeOffset.UtcNow.ToUnixTimeMilliseconds())
+                return token.GetString()!;
+
+            // Empty input can yield a nonzero exit even after successful renewal. Re-read the file.
+            if (attempt == 0) await renew();
+        }
+        throw new InvalidOperationException("Sign in to Claude Code with claude auth login, then refresh Claude.");
+    }
+
     internal static async Task<(List<ClaudeLimit> Limits, string? HistoryPath)> FetchAsync()
     {
         var (path, identityFile) = ProfilePaths(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
             Environment.GetEnvironmentVariable("CLAUDE_CONFIG_DIR"));
         var historyPath = ClaudeAllowanceHistory.StoragePath(identityFile);
-        if (!File.Exists(path)) throw new InvalidOperationException("Sign in to Claude Code to connect Claude.");
-        using var credentials = JsonDocument.Parse(await File.ReadAllTextAsync(path));
-        if (!credentials.RootElement.TryGetProperty("claudeAiOauth", out var auth) ||
-            !auth.TryGetProperty("accessToken", out var token) || string.IsNullOrWhiteSpace(token.GetString()))
-            throw new InvalidOperationException("Sign in to Claude Code to connect Claude.");
+        var token = await ReadAccessTokenAsync(path, RenewSessionAsync);
         using var request = new HttpRequestMessage(HttpMethod.Get, "https://api.anthropic.com/api/oauth/usage");
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token.GetString());
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         request.Headers.Add("anthropic-beta", "oauth-2025-04-20");
         request.Headers.UserAgent.ParseAdd("claude-code/2.1.114");
         using var response = await Client.SendAsync(request);

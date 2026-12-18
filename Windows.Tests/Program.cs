@@ -247,6 +247,33 @@ Check(claudeLimits.Count == 2 && claudeLimits[0].Remaining == 74.5 && claudeLimi
 Check(claudeLimits[0].Reset?.UtcDateTime.Hour == 1 && claudeLimits[1].Reset is null, "Claude reset parsing failed");
 Check(ClaudeUsageService.Parse("{}").Count == 0, "Missing Claude limits must remain unavailable");
 Console.WriteLine("PASS: Claude usage parsing checks");
+var sessionFile = Path.GetTempFileName();
+try
+{
+    const string expiredSession = """{"claudeAiOauth":{"accessToken":"old","expiresAt":1}}""";
+    File.WriteAllText(sessionFile, expiredSession);
+    var renewals = 0;
+    Task RenewTestSession()
+    {
+        renewals++;
+        return File.WriteAllTextAsync(sessionFile, """{"claudeAiOauth":{"accessToken":"new","expiresAt":4102444800000}}""");
+    }
+    Check(await ClaudeUsageService.ReadAccessTokenAsync(sessionFile, RenewTestSession) == "new", "Expired session was reused");
+    Check(await ClaudeUsageService.ReadAccessTokenAsync(sessionFile, RenewTestSession) == "new" && renewals == 1,
+        "Valid session triggered unnecessary renewal");
+    File.WriteAllText(sessionFile, expiredSession);
+    try
+    {
+        await ClaudeUsageService.ReadAccessTokenAsync(sessionFile, () => { renewals++; return Task.CompletedTask; });
+        throw new Exception("Expired token returned after unsuccessful renewal");
+    }
+    catch (InvalidOperationException error) when (error.Message.Contains("claude auth login"))
+    {
+        Check(renewals == 2, "Repeated failed renewal in a single refresh");
+    }
+}
+finally { File.Delete(sessionFile); }
+Console.WriteLine("PASS: Claude idle expiry, session renewal and sign-in fallback");
 var allowanceHistory = new ClaudeAllowanceHistory();
 var observation = new DateTimeOffset(2026, 12, 17, 12, 0, 0, TimeZoneInfo.Local.GetUtcOffset(new DateTime(2026,12,17)));
 var cycleReset = observation.AddDays(5);
