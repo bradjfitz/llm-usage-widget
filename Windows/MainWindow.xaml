@@ -304,11 +304,11 @@
                     <StackPanel Visibility="{Binding LifetimeVisibility}">
                         <Border Style="{StaticResource DashboardRule}" />
                         <StackPanel Margin="15,11">
-                            <TextBlock Style="{StaticResource Heading}" Margin="0,0,0,5"><Run Text="[" Foreground="{StaticResource MutedText}" /><Run Text="lifetime/streak" /><Run Text="]" Foreground="{StaticResource MutedText}" /></TextBlock>
+                            <TextBlock Style="{StaticResource Heading}" Margin="0,0,0,5"><Run Text="[" Foreground="{StaticResource MutedText}" /><Run Text="ChatGPT activity" /><Run Text="]" Foreground="{StaticResource MutedText}" /></TextBlock>
                             <Grid>
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="14" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                                <local:DashboardMetric Caption="lifetime" Value="{Binding LifetimeTokens}" />
-                                <local:DashboardMetric Grid.Column="2" Caption="current streak" Value="{Binding Streak}" Visibility="{Binding StreakVisibility}" />
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="2*" /><ColumnDefinition Width="12" /><ColumnDefinition Width="3*" /></Grid.ColumnDefinitions>
+                                <local:DashboardMetric Caption="Lifetime tokens" Value="{Binding LifetimeTokens}" />
+                                <local:DashboardMetric Grid.Column="2" Caption="Current activity streak" Value="{Binding Streak}" Visibility="{Binding StreakVisibility}" />
                             </Grid>
                         </StackPanel>
                     </StackPanel>
