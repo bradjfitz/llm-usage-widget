@@ -85,10 +85,18 @@ Console.WriteLine($"PASS: {checks - checksBeforeCreditFormatting} credit formatt
 var billingEnd = new DateTimeOffset(2027, 1, 19, 19, 0, 0, TimeSpan.FromHours(-5));
 var beforeReset = billingEnd.AddSeconds(-1);
 var cycleLimit = System.Text.Json.JsonSerializer.Deserialize<IndividualUsageLimit>(
-    $$"""{"unit":"credit","used":"1234.567","remainingPercent":88,"resetsAt":{{billingEnd.ToUnixTimeSeconds()}}}""",
+    $$"""{"unit":"credit","limit":"10250","used":"1234.567","remainingPercent":88,"resetsAt":{{billingEnd.ToUnixTimeSeconds()}}}""",
     new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true });
 Check(CreditBalanceFormatter.CycleUsed(cycleLimit, beforeReset, culture) == "1,234.57",
     "Use reported spend, not the rounded allowance percentage");
+Check(CreditBalanceFormatter.CycleTotal(cycleLimit, beforeReset, culture) == "10,250",
+    "Use the reported period limit independently of rounded percentages or balance");
+Check(CreditBalanceFormatter.CycleTotal(cycleLimit, billingEnd, culture) is null, "Expired cap shown");
+Check(CreditBalanceFormatter.CycleTotal(new() { Limit = "42.75", ResetsAt = billingEnd.ToUnixTimeSeconds() },
+    beforeReset, culture) == "42.75", "Fractional credit cap lost");
+foreach (var (unit, cap) in new[] { ("usd", "100"), ("credit", "unlimited"), ("credit", "-3"), ("credit", "bad") })
+    Check(CreditBalanceFormatter.CycleTotal(new() { Unit = unit, Limit = cap, ResetsAt = billingEnd.ToUnixTimeSeconds() },
+        beforeReset) is null, "Invalid or non-credit period total displayed");
 Check(CreditBalanceFormatter.CycleUsed(cycleLimit, billingEnd, culture) is null, "Expired billing cycle shown");
 Check(CreditBalanceFormatter.CycleUsed(new() { Used = "0", ResetsAt = billingEnd.ToUnixTimeSeconds() },
     beforeReset, culture) == "0.00", "Legacy zero spend disappeared");
@@ -98,24 +106,30 @@ foreach (var (unit, amount) in new[] { ("usd", "100"), ("unknown", "1"), ("credi
         beforeReset) is null, "Invalid amount or non-credit allowance shown as credits");
 
 var nextReset = DateTimeOffset.UtcNow.AddDays(2);
-UsageSnapshot CreditReading(string? used, long end) => new(new RateLimitSnapshot
+UsageSnapshot CreditReading(string? used, long end, string? cap = null) => new(new RateLimitSnapshot
 {
-    IndividualLimit = new() { Unit = "credit", Used = used, ResetsAt = end },
+    IndividualLimit = new() { Unit = "credit", Used = used, Limit = cap, ResetsAt = end },
     Credits = new() { HasCredits = true, Balance = "2345.4321" }
 }, [], null, null, true);
-var reading = CreditReading("1234.567", nextReset.ToUnixTimeSeconds());
+var reading = CreditReading("1234.567", nextReset.ToUnixTimeSeconds(), "9000");
 var creditModel = new UsageViewModel(() => Task.FromResult(reading));
 await creditModel.RefreshAsync();
 Check(creditModel.CycleCreditsUsed == 1234.57m.ToString("N2") && creditModel.CreditBalance == 2345.43m.ToString("N2"),
     "Dashboard must display usage and remaining balance independently");
+Check(creditModel.TotalPeriodCredits == 9000m.ToString("N0"), "Missing period cap in allowance card");
 creditModel.ExpireCycleCredits(nextReset);
 Check(creditModel.CycleCreditVisibility == System.Windows.Visibility.Collapsed, "Old usage survived a delayed refresh");
+Check(creditModel.TotalPeriodCreditVisibility == System.Windows.Visibility.Collapsed, "Expired period total remained visible");
+reading = CreditReading(null, nextReset.AddMonths(1).ToUnixTimeSeconds(), "11000");
+await creditModel.RefreshAsync();
+Check(creditModel.TotalPeriodCredits == 11000m.ToString("N0") && creditModel.CycleCreditsUsed == "",
+    "New limit without usage must still display");
 reading = CreditReading("0", nextReset.AddMonths(1).ToUnixTimeSeconds());
 await creditModel.RefreshAsync();
 Check(creditModel.CycleCreditsUsed == 0m.ToString("N2"), "New cycle did not start with reported zero");
 reading = CreditReading(null, nextReset.AddMonths(1).ToUnixTimeSeconds());
 await creditModel.RefreshAsync();
-Check(creditModel.CycleCreditsUsed == "" && creditModel.CreditBalance == 2346m.ToString("N0"),
+Check(creditModel.TotalPeriodCredits == "" && creditModel.CycleCreditsUsed == "" && creditModel.CreditBalance == 2346m.ToString("N0"),
     "Balance-only account inherited the previous cycle usage");
 Console.WriteLine("PASS: billing cycle credits, reset, currency and missing usage");
 

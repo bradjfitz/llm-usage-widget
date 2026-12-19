@@ -22,6 +22,7 @@ public sealed partial class UsageViewModel : INotifyPropertyChanged
     private string resetExpiration = "";
     private string creditBalance = "";
     private string cycleCreditsUsed = "";
+    private string totalPeriodCredits = "";
     private string errorMessage = "";
     private string refreshStatus = "";
     private string updateDescription = "";
@@ -83,6 +84,8 @@ public sealed partial class UsageViewModel : INotifyPropertyChanged
     public string CreditBalance { get => creditBalance; private set => Set(ref creditBalance, value); }
     public string CycleCreditsUsed { get => cycleCreditsUsed; private set => Set(ref cycleCreditsUsed, value); }
     public Visibility CycleCreditVisibility => VisibleWhen(CycleCreditsUsed.Length > 0);
+    public string TotalPeriodCredits { get => totalPeriodCredits; private set => Set(ref totalPeriodCredits, value); }
+    public Visibility TotalPeriodCreditVisibility => VisibleWhen(TotalPeriodCredits.Length > 0);
     public string ErrorMessage
     {
         get => errorMessage;
@@ -637,9 +640,10 @@ public sealed partial class UsageViewModel : INotifyPropertyChanged
     internal void ExpireCycleCredits(DateTimeOffset now)
     {
         // An open dashboard can cross the reset while the next reading is delayed or offline.
-        if (CycleCreditsUsed.Length == 0 || IndividualLimit?.ResetsAt > now.ToUnixTimeSeconds()) return;
+        if ((CycleCreditsUsed.Length == 0 && TotalPeriodCredits.Length == 0) || IndividualLimit?.ResetsAt > now.ToUnixTimeSeconds()) return;
         CycleCreditsUsed = "";
-        NotifyDashboard(nameof(CycleCreditVisibility), nameof(ResetSummaryVisibility));
+        TotalPeriodCredits = "";
+        NotifyDashboard(nameof(CycleCreditVisibility), nameof(TotalPeriodCreditVisibility));
     }
 
     private void ApplySnapshot(UsageSnapshot? snapshot)
@@ -656,10 +660,12 @@ public sealed partial class UsageViewModel : INotifyPropertyChanged
             ? $"Expires {FullDateTime(expiration)}"
             : "";
 
-        CycleCreditsUsed = CreditBalanceFormatter.CycleUsed(limits?.IndividualLimit, DateTimeOffset.UtcNow) ?? "";
+        var now = DateTimeOffset.UtcNow;
+        CycleCreditsUsed = CreditBalanceFormatter.CycleUsed(limits?.IndividualLimit, now) ?? "";
+        TotalPeriodCredits = CreditBalanceFormatter.CycleTotal(limits?.IndividualLimit, now) ?? "";
         CreditBalance = limits?.Credits is { Unlimited: true } ? "Unlimited"
             : limits?.Credits is { HasCredits: true, Balance: { } balance }
-                ? CreditBalanceFormatter.Format(balance, showFraction: CycleCreditsUsed.Length > 0) ?? ""
+                ? CreditBalanceFormatter.Format(balance, showFraction: CycleCreditsUsed.Length > 0 || TotalPeriodCredits.Length > 0) ?? ""
                 : "";
         CreditVisibility = string.IsNullOrEmpty(CreditBalance) ? Visibility.Collapsed : Visibility.Visible;
 

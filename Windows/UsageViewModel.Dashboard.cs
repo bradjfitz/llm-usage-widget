@@ -58,8 +58,6 @@ public sealed partial class UsageViewModel
         ? "Included usage unavailable. Eligible requests may use credits."
         : string.IsNullOrEmpty(lastSnapshot?.CodexRateLimits.RateLimitReachedType) ? "" : "A usage limit has been reached.";
     public Visibility UsageWarningVisibility => VisibleWhen(UsageWarning.Length > 0);
-    public Visibility ResetSummaryVisibility => VisibleWhen(ResetVisibility == Visibility.Visible ||
-        CreditVisibility == Visibility.Visible || CycleCreditVisibility == Visibility.Visible);
     public bool IsRefreshing => isRefreshing;
     public Visibility RefreshVisibility => VisibleWhen(ShowChatGPT && isRefreshing);
     public Visibility LoadingVisibility => VisibleWhen(isRefreshing && lastSnapshot is null && ErrorMessage.Length == 0);
@@ -203,7 +201,7 @@ public sealed partial class UsageViewModel
         SevenDayTotal = accountDays.Count == 0 ? "—" : DashboardUsage.TokenCount(totalReported)
             + (dates.All(accountDays.ContainsKey) ? "" : " (partial)");
         NotifyDashboard(nameof(AllowanceHeading), nameof(Plan), nameof(DisplayPercentage), nameof(PercentSuffix), nameof(WeeklyVisibility),
-            nameof(WeeklySlices), nameof(ResetSummaryVisibility), nameof(CycleCreditVisibility), nameof(ActivityVisibility), nameof(ActivityHeading), nameof(TodayDate),
+            nameof(WeeklySlices), nameof(TotalPeriodCreditVisibility), nameof(CycleCreditVisibility), nameof(ActivityVisibility), nameof(ActivityHeading), nameof(TodayDate),
             nameof(LocalHistorySource), nameof(LocalHistorySourceVisibility), nameof(TodayTokens), nameof(RequestLabel), nameof(TodayRequests), nameof(TodayCost), nameof(TodayModel),
             nameof(ActivityPeriod), nameof(Models), nameof(ModelSlices), nameof(ModelVisibility), nameof(Days),
             nameof(SevenDayTotal), nameof(DaysVisibility), nameof(LifetimeVisibility), nameof(LifetimeTokens),

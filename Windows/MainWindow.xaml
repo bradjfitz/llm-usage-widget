@@ -174,13 +174,23 @@
 <TextBlock Margin="0,4,0,8"><Run Text="{Binding Percentage, Mode=OneWay}" FontSize="36" FontWeight="SemiBold"/><Run Text=" % used" FontSize="15" Foreground="{StaticResource SecondaryText}"/></TextBlock>
 <local:DashboardBar Height="14" Accent="#5ECCB8" Slices="{Binding Slices}" />
 </StackPanel></DataTemplate></ItemsControl.ItemTemplate>
-</ItemsControl><TextBlock Text="Only limits reported by your account are shown." Style="{StaticResource TimingText}" TextWrapping="Wrap" /></StackPanel></Border>
+</ItemsControl>
+                    <DockPanel Visibility="{Binding TotalPeriodCreditVisibility}" Margin="0,1,0,4">
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding TotalPeriodCredits}" FontWeight="SemiBold" />
+                        <TextBlock Text="Total period credits:" Foreground="{StaticResource SecondaryText}" />
+                    </DockPanel>
+                    <DockPanel Visibility="{Binding CycleCreditVisibility}" Margin="0,1,0,4">
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding CycleCreditsUsed}" FontWeight="SemiBold" />
+                        <TextBlock Text="Credits used this cycle:" Foreground="{StaticResource SecondaryText}" />
+                    </DockPanel>
+                    <DockPanel Visibility="{Binding CreditVisibility}" Margin="0,1,0,4">
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding CreditBalance}" FontWeight="SemiBold" />
+                        <TextBlock Text="Credits remaining:" Foreground="{StaticResource SecondaryText}" />
+                    </DockPanel>
+                    <TextBlock Text="Only limits reported by your account are shown." Style="{StaticResource TimingText}" TextWrapping="Wrap" /></StackPanel></Border>
                     <TextBlock Text="{Binding UsageWarning}" Visibility="{Binding UsageWarningVisibility}"
                                Foreground="{StaticResource WarningText}" TextWrapping="Wrap" Margin="15,0,15,7" FontSize="11" />
-                    <Grid Visibility="{Binding ResetSummaryVisibility}" Margin="15,0,15,7">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-                        <Button Grid.ColumnSpan="2" HorizontalAlignment="Left" Click="OpenUsage_Click" Visibility="{Binding ResetVisibility}" Padding="0,2"
+                        <Button Margin="15,0,15,7" HorizontalAlignment="Left" Click="OpenUsage_Click" Visibility="{Binding ResetVisibility}" Padding="0,2"
                                 Style="{StaticResource DashboardLink}" Foreground="{StaticResource SecondaryText}" FontSize="11"
                                 AutomationProperties.Name="{Binding ResetTitle}" ToolTip="{Binding ResetExpiration}">
                             <StackPanel Orientation="Horizontal">
@@ -188,17 +198,6 @@
                                 <local:SymbolIcon Kind="ExternalLink" Width="12" Height="12" Foreground="{StaticResource SecondaryText}" Margin="6,0,0,0" />
                             </StackPanel>
                         </Button>
-                        <StackPanel Grid.Row="1" Visibility="{Binding CycleCreditVisibility}">
-                            <TextBlock Text="Credits used this cycle" Style="{StaticResource TimingText}" />
-                            <TextBlock Text="{Binding CycleCreditsUsed}" FontWeight="SemiBold" Margin="0,2,0,0" />
-                        </StackPanel>
-                        <StackPanel Grid.Row="1" Grid.Column="1" Visibility="{Binding CreditVisibility}">
-                            <TextBlock Text="Credits remaining" Style="{StaticResource TimingText}" />
-                            <TextBlock Text="{Binding CreditBalance}" FontWeight="SemiBold" TextAlignment="Right" Margin="0,2,0,0" />
-                        </StackPanel>
-                    </Grid>
-
-
 
                     <StackPanel Visibility="{Binding ActivityVisibility}">
                         <Border Style="{StaticResource DashboardRule}" />
