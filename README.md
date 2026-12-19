@@ -8,15 +8,15 @@ See ChatGPT usage, Claude usage, or both on your Windows taskbar. Click the widg
 
 ## Install on Windows
 
-### [⬇ Download LLM Usage for Windows (x64)](https://github.com/bradjfitz/llm-usage-widget/releases/download/v1.1.13/LLMUsage-Setup-1.1.13.exe)
+### [⬇ Download LLM Usage for Windows (x64)](https://github.com/bradjfitz/llm-usage-widget/releases/download/v1.1.14/LLMUsage-Setup-1.1.14.exe)
 
-**Version 1.1.13 · 50.3 MiB · .exe** · [Latest release](https://github.com/bradjfitz/llm-usage-widget/releases/latest) · [SHA-256 checksum](https://github.com/bradjfitz/llm-usage-widget/releases/download/v1.1.13/LLMUsage-Setup-1.1.13.exe.sha256)
+**Version 1.1.14 · 50.3 MiB · .exe** · [Latest release](https://github.com/bradjfitz/llm-usage-widget/releases/latest) · [SHA-256 checksum](https://github.com/bradjfitz/llm-usage-widget/releases/download/v1.1.14/LLMUsage-Setup-1.1.14.exe.sha256)
 
 **Already installed?** Click the widget, open the gear, then select **Check for updates → Update now**. Your provider choices, history, and startup preference carry over.
 
 The Windows x64 installer includes the .NET runtime. You can skip the source code ZIP. Setup installs for the current Windows user without requesting administrator privileges. Your organization may restrict unsigned apps, scripts, or downloads.
 
-1. Open **LLMUsage-Setup-1.1.13.exe** from Downloads. The installer is unsigned, so Windows may show an unknown publisher warning. [How to verify your download](UNSIGNED-INSTALL.txt)
+1. Open **LLMUsage-Setup-1.1.14.exe** from Downloads. The installer is unsigned, so Windows may show an unknown publisher warning. [How to verify your download](UNSIGNED-INSTALL.txt)
 2. On **Choose providers**, select **ChatGPT**, **Claude**, or both. Setup looks for Codex CLI and Claude Code, including the copy of Codex bundled with the Codex desktop app.
 3. If **Optional downloads** appears, check each missing tool you want to install. **ChatGPT** needs **Codex CLI** from OpenAI. **Claude** needs **Claude Code** from Anthropic. Setup skips tools it finds and only downloads tools you check. If you skip a required tool, that provider’s usage will be unavailable until you install it.
 4. Leave **Launch LLM Usage** checked and click **Finish**. Click the taskbar widget, open the gear, and [sign in](#first-time-sign-in) if prompted. You can reopen the app from **Start → LLM Usage**.
@@ -76,7 +76,7 @@ Open **Settings → Check for updates → Update now**. The app checks this repo
 
 ## Usage dashboard
 
-For ChatGPT accounts that report spending in credits, **Credits used this cycle** shows the amount used since the last account reset. **Credits remaining** shows the current balance. The widget follows the reset time reported by ChatGPT. When the cycle ends, it hides the previous usage figure until the next reading arrives.
+Under **ChatGPT usage limits**, the percentage bar shows how much of your allowance you’ve used. **Total period credits** is the credit limit ChatGPT reports for your billing period. **Credits used this cycle** is your spending since the last reset. **Credits remaining** is your current balance. The widget shows only the amounts your account reports and clears expired period figures until it receives a new reading.
 
 Claude’s **Session (5h)** row counts down to the reset time reported by Claude. The clock updates every second while the dashboard is open. **No active session** means Claude reports zero usage with no active reset clock. If usage is above zero and Claude omits the reset time, the widget shows **Reset time unavailable**.
 
