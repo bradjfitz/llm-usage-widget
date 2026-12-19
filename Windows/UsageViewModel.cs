@@ -21,6 +21,7 @@ public sealed partial class UsageViewModel : INotifyPropertyChanged
     private string resetTitle = "";
     private string resetExpiration = "";
     private string creditBalance = "";
+    private string cycleCreditsUsed = "";
     private string errorMessage = "";
     private string refreshStatus = "";
     private string updateDescription = "";
@@ -59,15 +60,19 @@ public sealed partial class UsageViewModel : INotifyPropertyChanged
     public event PropertyChangedEventHandler? PropertyChanged;
     internal event Action<string>? CodexUpdateAvailable;
 
-    public UsageViewModel() : this(null, cache: UsageCache.Local) { }
+    public UsageViewModel() : this(null, cache: UsageCache.Local,
+        showChatGPT: AppSettings.ShowChatGPT, showClaude: AppSettings.ShowClaude) { }
 
     internal UsageViewModel(Func<Task<UsageSnapshot>>? fetchSnapshot,
-        Func<Task<AvailableUpdateInfo?>>? fetchUpdate = null, UsageCache? cache = null)
+        Func<Task<AvailableUpdateInfo?>>? fetchUpdate = null, UsageCache? cache = null,
+        bool showChatGPT = true, bool showClaude = true)
     {
         this.fetchSnapshot = fetchSnapshot;
         this.fetchUpdate = fetchUpdate ?? (() => UpdateCheckService.FetchAvailableUpdateAsync(UpdateCheckService.CurrentVersion));
         this.cache = cache;
-        if (cache is not null) RestoreDashboard(cache);
+        ShowChatGPT = showChatGPT || !showClaude;
+        ShowClaude = showClaude || !showChatGPT;
+        if (ShowChatGPT && cache is not null) RestoreDashboard(cache);
     }
 
     public ObservableCollection<LimitDisplay> AdditionalLimits { get; } = [];
@@ -76,6 +81,8 @@ public sealed partial class UsageViewModel : INotifyPropertyChanged
     public string ResetTitle { get => resetTitle; private set => Set(ref resetTitle, value); }
     public string ResetExpiration { get => resetExpiration; private set => Set(ref resetExpiration, value); }
     public string CreditBalance { get => creditBalance; private set => Set(ref creditBalance, value); }
+    public string CycleCreditsUsed { get => cycleCreditsUsed; private set => Set(ref cycleCreditsUsed, value); }
+    public Visibility CycleCreditVisibility => VisibleWhen(CycleCreditsUsed.Length > 0);
     public string ErrorMessage
     {
         get => errorMessage;
@@ -102,7 +109,7 @@ public sealed partial class UsageViewModel : INotifyPropertyChanged
     public string ErrorBannerMessage => string.IsNullOrEmpty(ErrorMessage) ? ""
         : lastSuccessfulRefresh is null ? ErrorMessage : $"{RefreshStatus}. {ErrorMessage}";
     public Visibility ErrorBannerVisibility => string.IsNullOrEmpty(ErrorMessage) ? Visibility.Collapsed : Visibility.Visible;
-    public Visibility HeaderFreshnessVisibility => string.IsNullOrEmpty(ErrorMessage) && !string.IsNullOrEmpty(RefreshStatus)
+    public Visibility HeaderFreshnessVisibility => ShowChatGPT && string.IsNullOrEmpty(ErrorMessage) && !string.IsNullOrEmpty(RefreshStatus)
         ? Visibility.Visible : Visibility.Collapsed;
     public Visibility HeaderStaleVisibility => HeaderFreshnessVisibility == Visibility.Visible && IsStale
         ? Visibility.Visible : Visibility.Collapsed;
@@ -133,16 +140,17 @@ public sealed partial class UsageViewModel : INotifyPropertyChanged
     public Visibility UpdateAvailableVisibility { get => updateAvailableVisibility; private set => Set(ref updateAvailableVisibility, value); }
     public Visibility ResetVisibility { get => resetVisibility; private set => Set(ref resetVisibility, value); }
     public Visibility CreditVisibility { get => creditVisibility; private set => Set(ref creditVisibility, value); }
-    public Visibility CreditWarningVisibility => creditsMayBeUsed && !IsStale ? Visibility.Visible : Visibility.Collapsed;
-    public Visibility WidgetRemainingVisibility => CreditWarningVisibility == Visibility.Visible
+    public Visibility CreditWarningVisibility => ShowChatGPT && creditsMayBeUsed && !IsStale ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility WidgetRemainingVisibility => !ShowChatGPT || CreditWarningVisibility == Visibility.Visible
         ? Visibility.Collapsed : Visibility.Visible;
     public bool IsStale => lastSuccessfulRefresh is not null &&
         (showingSavedQuota || lastRefreshFailed || DateTimeOffset.Now - lastSuccessfulRefresh >= TimeSpan.FromMinutes(2));
     public string WidgetRemaining => $"{(RemainingPercentage is int left ? $"{100-left}%" : "—")}{(IsStale ? " !" : "")}";
-    public string TrayText => $"LLM Usage\nChatGPT: {(RemainingPercentage is int left ? $"{100-left}% used" : "unavailable")}{(IsStale ? " (stale)" : "")}\n{ClaudeTrayText}";
+    private string ChatGptTrayText => $"ChatGPT: {(RemainingPercentage is int left ? $"{100-left}% used" : "unavailable")}{(IsStale ? " (stale)" : "")}";
+    public string TrayText => "LLM Usage" + (ShowChatGPT ? "\n" + ChatGptTrayText : "") + (ShowClaude ? "\n" + ClaudeTrayText : "");
     public string WidgetToolTip => $"{TrayText}." +
         (CreditWarningVisibility == Visibility.Visible ? " Included usage unavailable; eligible requests may use credits." : "") +
-        $" Resets: {WeeklyResetTooltip}. {RefreshStatus}. Click to open usage. Drag to move.";
+        (ShowChatGPT ? $" Resets: {WeeklyResetTooltip}. {RefreshStatus}." : "") + " Click to open usage. Drag to move.";
     public string CodexVersions => $"Installed: {InstalledCodexVersion}   Latest: {LatestCodexVersion}";
     public Visibility StandaloneCodexOptionsVisibility => isCodexBundled ? Visibility.Collapsed : Visibility.Visible;
     public string CodexUpdateStatus => codexUpdateStatus;
@@ -151,13 +159,13 @@ public sealed partial class UsageViewModel : INotifyPropertyChanged
     public string CodexUpdateUrl => availableCodexUpdate?.Url ?? CodexCliUpdateService.Instructions;
     public Visibility CodexUpdateVisibility => availableCodexUpdate is null ? Visibility.Collapsed : Visibility.Visible;
     public Visibility InstallCodexVisibility => codexSupportsUpdate && availableCodexUpdate is not null ? Visibility.Visible : Visibility.Collapsed;
-    public bool CanCheckCodexUpdate => !isCheckingCodexUpdate && !isInstallingCodexUpdate && !isInstallingUpdate && !isChangingCodexAccount;
+    public bool CanCheckCodexUpdate => ShowChatGPT && !isCheckingCodexUpdate && !isInstallingCodexUpdate && !isInstallingUpdate && !isChangingCodexAccount;
     public bool CanInstallCodexUpdate => CanCheckCodexUpdate && availableCodexUpdate is not null && codexSupportsUpdate;
     public string CodexUpdateLinkLabel => codexSupportsUpdate ? "View release" : "Update instructions";
     public Visibility CodexSignInVisibility => codexNeedsSignIn && !isChangingCodexAccount ? Visibility.Visible : Visibility.Collapsed;
     public string ChatGptAccount => codexNeedsSignIn ? "Signed out" : chatGptAccount ?? "Account unavailable";
     public Visibility ChatGptAccountVisibility => VisibleWhen(!codexNeedsSignIn && chatGptAccount is not null);
-    public bool CanChangeChatGptAccount => !isRefreshing && !isChangingCodexAccount && !isInstallingCodexUpdate && !isInstallingUpdate;
+    public bool CanChangeChatGptAccount => ShowChatGPT && !isRefreshing && !isChangingCodexAccount && !isInstallingCodexUpdate && !isInstallingUpdate;
     public bool CanSignInToCodex => codexNeedsSignIn && CanChangeChatGptAccount;
     public bool CanChooseCodex => !isChangingCodexAccount;
     public string CodexSignInMessage => codexSignInMessage;
@@ -165,6 +173,7 @@ public sealed partial class UsageViewModel : INotifyPropertyChanged
 
     public void UpdateFreshnessStatus()
     {
+        ExpireCycleCredits(DateTimeOffset.UtcNow);
         if (lastSuccessfulRefresh is { } updated)
         {
             RefreshStatus = $"{(showingSavedQuota ? "Saved · updated" : IsStale ? "Stale · updated" : "Updated")} {AgeText(updated)}";
@@ -201,13 +210,14 @@ public sealed partial class UsageViewModel : INotifyPropertyChanged
     internal Task RefreshDueAsync()
     {
         var now = DateTimeOffset.UtcNow;
+        ExpireCycleCredits(now);
         var chatGpt = Task.CompletedTask;
-        if (chatGptSchedule.IsDue(now))
+        if (ShowChatGPT && chatGptSchedule.IsDue(now))
         {
             UpdateFreshnessStatus();
             chatGpt = RefreshInBackgroundAsync();
         }
-        var claude = claudeSchedule.IsDue(now) ? RefreshClaudeNowAsync() : Task.CompletedTask;
+        var claude = ShowClaude && claudeSchedule.IsDue(now) ? RefreshClaudeNowAsync() : Task.CompletedTask;
         return Task.WhenAll(chatGpt, claude);
     }
 
@@ -381,7 +391,7 @@ public sealed partial class UsageViewModel : INotifyPropertyChanged
                 NotifyCodexUpdateState();
             }
             var latest = await latestRequest ?? throw new System.IO.InvalidDataException("No stable Codex CLI release.");
-            if (!string.Equals(path, CodexExecutable(), StringComparison.OrdinalIgnoreCase)) return;
+            if (!ShowChatGPT || !string.Equals(path, CodexExecutable(), StringComparison.OrdinalIgnoreCase)) return;
             nextCodexReleaseRetry = null;
             latestCodexRelease = latest;
             cache?.Write(latest.Version.ToString(), "cli-release", "openai/codex", DateTimeOffset.Now);
@@ -402,12 +412,12 @@ public sealed partial class UsageViewModel : INotifyPropertyChanged
                 return;
             }
             var supported = await CodexCliUpdateService.SupportsUpdateAsync(path);
-            if (!string.Equals(path, CodexExecutable(), StringComparison.OrdinalIgnoreCase)) return;
+            if (!ShowChatGPT || !string.Equals(path, CodexExecutable(), StringComparison.OrdinalIgnoreCase)) return;
             codexSupportsUpdate = supported;
             availableCodexUpdate = latest;
             if (supported && AppSettings.AutoUpdateCodex && attemptedCodexUpdate != latest)
                 await InstallCodexUpdateAsync(automatically: true);
-            if (availableCodexUpdate == latest) CodexUpdateAvailable?.Invoke(latest.Version.ToString());
+            if (ShowChatGPT && availableCodexUpdate == latest) CodexUpdateAvailable?.Invoke(latest.Version.ToString());
         }
         catch
         {
@@ -431,12 +441,12 @@ public sealed partial class UsageViewModel : INotifyPropertyChanged
         try
         {
             while (isRefreshing) await Task.Delay(100);
-            if (!string.Equals(path, CodexExecutable(), StringComparison.OrdinalIgnoreCase) ||
+            if (!ShowChatGPT || !string.Equals(path, CodexExecutable(), StringComparison.OrdinalIgnoreCase) ||
                 (automatically && !AppSettings.AutoUpdateCodex)) { codexUpdateStatus = ""; return; }
             if (automatically) attemptedCodexUpdate = update;
             if (await CodexCliUpdateService.InstalledVersionAsync(path) is { } current && current < update.Version)
             {
-                if (!string.Equals(path, CodexExecutable(), StringComparison.OrdinalIgnoreCase) ||
+                if (!ShowChatGPT || !string.Equals(path, CodexExecutable(), StringComparison.OrdinalIgnoreCase) ||
                     (automatically && !AppSettings.AutoUpdateCodex)) { codexUpdateStatus = ""; return; }
                 await CodexCliUpdateService.InstallAsync(path);
             }
@@ -523,7 +533,7 @@ public sealed partial class UsageViewModel : INotifyPropertyChanged
 
     private async Task RefreshAsync(bool showErrors)
     {
-        if (isRefreshing || isInstallingCodexUpdate || isChangingCodexAccount) return;
+        if (!ShowChatGPT || isRefreshing || isInstallingCodexUpdate || isChangingCodexAccount) return;
         chatGptSchedule.Started(DateTimeOffset.UtcNow, TimeSpan.FromMinutes(1));
         _ = RefreshLocalHistoryAsync();
         if (nextCodexReleaseRetry is { } retry && retry <= DateTimeOffset.Now) _ = CheckCodexUpdatesAsync();
@@ -591,7 +601,7 @@ public sealed partial class UsageViewModel : INotifyPropertyChanged
             isRefreshing = false;
             NotifyCodexSignInState();
             UpdateFreshnessStatus();
-            if (selection != codexSelectionGeneration) _ = RefreshAsync(showErrors);
+            if (ShowChatGPT && selection != codexSelectionGeneration) _ = RefreshAsync(showErrors);
         }
     }
 
@@ -624,6 +634,14 @@ public sealed partial class UsageViewModel : INotifyPropertyChanged
         if (lastSnapshot is { } snapshot) ApplySnapshot(snapshot);
     }
 
+    internal void ExpireCycleCredits(DateTimeOffset now)
+    {
+        // An open dashboard can cross the reset while the next reading is delayed or offline.
+        if (CycleCreditsUsed.Length == 0 || IndividualLimit?.ResetsAt > now.ToUnixTimeSeconds()) return;
+        CycleCreditsUsed = "";
+        NotifyDashboard(nameof(CycleCreditVisibility), nameof(ResetSummaryVisibility));
+    }
+
     private void ApplySnapshot(UsageSnapshot? snapshot)
     {
         var limits = snapshot?.CodexRateLimits;
@@ -638,9 +656,10 @@ public sealed partial class UsageViewModel : INotifyPropertyChanged
             ? $"Expires {FullDateTime(expiration)}"
             : "";
 
+        CycleCreditsUsed = CreditBalanceFormatter.CycleUsed(limits?.IndividualLimit, DateTimeOffset.UtcNow) ?? "";
         CreditBalance = limits?.Credits is { Unlimited: true } ? "Unlimited"
             : limits?.Credits is { HasCredits: true, Balance: { } balance }
-                ? CreditBalanceFormatter.Format(balance) ?? ""
+                ? CreditBalanceFormatter.Format(balance, showFraction: CycleCreditsUsed.Length > 0) ?? ""
                 : "";
         CreditVisibility = string.IsNullOrEmpty(CreditBalance) ? Visibility.Collapsed : Visibility.Visible;
 

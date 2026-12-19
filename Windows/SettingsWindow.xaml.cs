@@ -39,6 +39,9 @@ public partial class SettingsWindow : Window
     private void ReloadSettings()
     {
         isLoadingSettings = true;
+        var usage = (UsageViewModel)DataContext;
+        ShowChatGPTCheckBox.IsChecked = usage.ShowChatGPT;
+        ShowClaudeCheckBox.IsChecked = usage.ShowClaude;
         FontSizeSlider.Value = AppSettings.WidgetFontPoints;
         LogoSizeSlider.Value = AppSettings.WidgetLogoSize;
         FontValue.Text = $"{AppSettings.WidgetFontPoints}";
@@ -60,6 +63,7 @@ public partial class SettingsWindow : Window
             }
         }
         catch { LoginError.Text = "Couldn’t read launch at login settings."; LoginError.Visibility = Visibility.Visible; }
+        if (!usage.ShowChatGPT) return;
         var selected = AppSettings.CodexExecutablePath;
         CodexDetectionText.Text = selected is null ? "Detected automatically" : "Selected manually";
         try { CodexPathText.Text = CodexCliUpdateService.ResolveExecutable(CodexUsageService.FindExecutable()) ?? ""; }
@@ -69,6 +73,32 @@ public partial class SettingsWindow : Window
         CodexPathText.Visibility = CodexDetectionText.Visibility = hasExecutable ? Visibility.Visible : Visibility.Collapsed;
         CodexPathText.ToolTip = CodexPathText.Text;
         AutomaticCodexButton.Visibility = selected is null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private async void Providers_Click(object sender, RoutedEventArgs e)
+    {
+        var usage = (UsageViewModel)DataContext;
+        var chatGpt = ShowChatGPTCheckBox.IsChecked == true;
+        var claude = ShowClaudeCheckBox.IsChecked == true;
+        ProviderError.Visibility = Visibility.Collapsed;
+        if (!chatGpt && !claude) { ReloadSettings(); return; }
+        var enableCodex = !usage.ShowChatGPT && chatGpt;
+        try
+        {
+            if (chatGpt != usage.ShowChatGPT) AppSettings.ShowChatGPT = chatGpt;
+            if (claude != usage.ShowClaude) AppSettings.ShowClaude = claude;
+        }
+        catch
+        {
+            ReloadSettings();
+            ProviderError.Text = "Could not save your provider selection.";
+            ProviderError.Visibility = Visibility.Visible;
+            return;
+        }
+        usage.SetProviders(chatGpt, claude);
+        ReloadSettings();
+        if (enableCodex) _ = usage.CheckCodexUpdatesAsync();
+        await usage.RefreshDueAsync();
     }
 
     private void LaunchAtLogin_Click(object sender, RoutedEventArgs e)

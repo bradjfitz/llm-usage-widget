@@ -45,7 +45,7 @@ public sealed partial class UsageViewModel
     private bool isChangingClaudeAccount;
     public System.Windows.Visibility ClaudeSignInVisibility => claudeNeedsSignIn
         ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
-    public bool CanRefreshClaude => !claudeRefreshing && !isChangingClaudeAccount;
+    public bool CanRefreshClaude => ShowClaude && !claudeRefreshing && !isChangingClaudeAccount;
     public bool CanChangeClaudeAccount => CanRefreshClaude && !isInstallingUpdate;
     public bool CanSignInToClaude => claudeNeedsSignIn && CanChangeClaudeAccount;
     public string ClaudeStatus => claudeStatus;
@@ -138,18 +138,21 @@ public sealed partial class UsageViewModel
         ? [new(weekly.Remaining / 100d, 1)] : [];
     internal void UpdateClaudeCountdown(DateTimeOffset now)
     {
+        if (!ShowClaude) return;
         foreach (var row in ClaudeUsedLimits) row.UpdateCountdown(now);
     }
 
     public async Task RefreshClaudeNowAsync()
     {
         if (!CanRefreshClaude) return;
+        var generation = claudeSelectionGeneration;
         claudeRefreshing = true;
         NotifyClaudeSignInState();
         claudeSchedule.Started(DateTimeOffset.UtcNow, TimeSpan.FromMinutes(AppSettings.ClaudeRefreshMinutes));
         try
         {
             var (limits, historyPath, label) = await FetchClaude();
+            if (generation != claudeSelectionGeneration) return;
             claudeAccount = label ?? "Signed in · email unavailable";
             claudeNeedsSignIn = false;
             claudeWeekly = limits.FirstOrDefault(limit => limit.Name == "Weekly");
@@ -178,6 +181,7 @@ public sealed partial class UsageViewModel
         }
         catch (Exception error)
         {
+            if (generation != claudeSelectionGeneration) return;
             if (error is ClaudeSignInRequiredException) ClearClaudeAccount();
             else if (error is System.Net.Http.HttpRequestException or TimeoutException or OperationCanceledException)
                 claudeSchedule.RetryAfterFailure(DateTimeOffset.UtcNow);

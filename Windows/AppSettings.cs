@@ -10,6 +10,9 @@ internal static class AppSettings
     private const string StartupApprovalPath = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
     private const string StartupName = "LLM Usage";
 
+    public static bool ShowChatGPT { get => Read("ShowChatGPT") is not 0; set => Write("ShowChatGPT", value ? 1 : 0); }
+    public static bool ShowClaude { get => Read("ShowClaude") is not 0; set => Write("ShowClaude", value ? 1 : 0); }
+
     public static bool AutoUpdateCodex
     {
         get => Read("AutoUpdateCodex") is 1;

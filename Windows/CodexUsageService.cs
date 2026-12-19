@@ -40,26 +40,12 @@ internal static class CodexUsageService
         timeout.CancelAfter(TimeSpan.FromSeconds(30));
         using var usageTimeout = new CancellationTokenSource();
         using var readTimeout = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token, usageTimeout.Token);
-        var executable = FindExecutable();
-        var startInfo = new ProcessStartInfo
-        {
-            FileName = Path.GetExtension(executable).Equals(".cmd", StringComparison.OrdinalIgnoreCase)
-                ? Environment.GetEnvironmentVariable("ComSpec") ?? "cmd.exe"
-                : executable,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            WorkingDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)
-        };
-        if (Path.GetExtension(executable).Equals(".cmd", StringComparison.OrdinalIgnoreCase))
-        {
-            startInfo.ArgumentList.Add("/c");
-            startInfo.ArgumentList.Add(executable);
-        }
-        startInfo.ArgumentList.Add("app-server");
-        startInfo.ArgumentList.Add("--stdio");
+        var executable = InstalledLauncher() ?? throw new InvalidOperationException(
+            "Codex was not found. Run setup again to add Codex or choose it in Settings.");
+        var startInfo = CliCommand.StartInfo(executable, "app-server --stdio",
+            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+        startInfo.RedirectStandardOutput = true;
+        startInfo.RedirectStandardError = true;
 
         using var process = new Process { StartInfo = startInfo };
         try
@@ -68,7 +54,7 @@ internal static class CodexUsageService
         }
         catch (Exception error) when (error is not OperationCanceledException)
         {
-            throw new InvalidOperationException("Codex CLI was not found. Install Codex or set CODEX_EXECUTABLE.", error);
+            throw new InvalidOperationException("Codex was not found. Run setup again to add Codex or choose it in Settings.", error);
         }
 
         // Do not cancel the stderr drain with the request timeout. The process
@@ -207,31 +193,23 @@ internal static class CodexUsageService
         await writer.FlushAsync();
     }
 
-    internal static string FindExecutable()
-    {
-        if (ExistingExecutable(AppSettings.CodexExecutablePath) is { } selected) return selected;
-        var configured = Environment.GetEnvironmentVariable("CODEX_EXECUTABLE");
-        if (!string.IsNullOrWhiteSpace(configured) && File.Exists(configured)) return configured;
+    internal static string FindExecutable() => InstalledLauncher() ?? "codex.exe";
 
-        var standaloneCodex = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Programs",
-            "OpenAI",
-            "Codex",
-            "bin",
-            "codex.exe");
-        if (File.Exists(standaloneCodex)) return standaloneCodex;
+    private static string? InstalledLauncher() => FindLauncher(AppSettings.CodexExecutablePath,
+        Environment.GetEnvironmentVariable("CODEX_EXECUTABLE"),
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+        RegisteredCodex.Find, Environment.GetEnvironmentVariable("PATH"));
 
-        var npmCodex = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "npm",
-            "codex.cmd");
-        if (File.Exists(npmCodex)) return npmCodex;
+    internal static string? FindLauncher(string? selected, string? configured, string localData,
+        string roamingData, Func<string?> desktop, string? path) =>
+        ExistingExecutable(selected) ?? ExistingExecutable(configured) ??
+        ExistingExecutable(Path.Combine(localData, "Programs", "OpenAI", "Codex", "bin", "codex.exe")) ??
+        ExistingExecutable(Path.Combine(localData, "Microsoft", "WinGet", "Links", "codex.exe")) ??
+        ExistingExecutable(Path.Combine(roamingData, "npm", "codex.cmd")) ??
+        ExistingExecutable(desktop()) ?? CliCommand.FindOnPath("codex", path);
 
-        return RegisteredCodex.Find() ?? "codex.exe";
-    }
-
-    internal static string? ExistingExecutable(string? path) => File.Exists(path) ? path : null;
+    internal static string? ExistingExecutable(string? path) => CliCommand.ExistingLauncher(path);
 
 }
 

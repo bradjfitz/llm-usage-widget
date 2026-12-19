@@ -1,5 +1,7 @@
 using ChatGPTUsage.Windows;
 
+LauncherTests.Run();
+await ProviderTests.RunAsync();
 var checks = 0;
 void Check(bool condition, string description)
 {
@@ -79,6 +81,43 @@ Check(CreditBalanceFormatter.Format("0", culture) == "0", "Zero credit balance d
 Check(CreditBalanceFormatter.Format("-1.25", culture) == "0", "Negative credit balance did not display as zero");
 Check(CreditBalanceFormatter.Format("invalid", culture) is null, "Invalid credit balance was displayed");
 Console.WriteLine($"PASS: {checks - checksBeforeCreditFormatting} credit formatting checks");
+
+var billingEnd = new DateTimeOffset(2027, 1, 19, 19, 0, 0, TimeSpan.FromHours(-5));
+var beforeReset = billingEnd.AddSeconds(-1);
+var cycleLimit = System.Text.Json.JsonSerializer.Deserialize<IndividualUsageLimit>(
+    $$"""{"unit":"credit","used":"1234.567","remainingPercent":88,"resetsAt":{{billingEnd.ToUnixTimeSeconds()}}}""",
+    new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+Check(CreditBalanceFormatter.CycleUsed(cycleLimit, beforeReset, culture) == "1,234.57",
+    "Use reported spend, not the rounded allowance percentage");
+Check(CreditBalanceFormatter.CycleUsed(cycleLimit, billingEnd, culture) is null, "Expired billing cycle shown");
+Check(CreditBalanceFormatter.CycleUsed(new() { Used = "0", ResetsAt = billingEnd.ToUnixTimeSeconds() },
+    beforeReset, culture) == "0.00", "Legacy zero spend disappeared");
+Check(CreditBalanceFormatter.CycleUsed(new() { Used = "5" }, beforeReset) is null, "Missing reset treated as current");
+foreach (var (unit, amount) in new[] { ("usd", "100"), ("unknown", "1"), ("credit", "-1"), ("credit", "bad") })
+    Check(CreditBalanceFormatter.CycleUsed(new() { Unit = unit, Used = amount, ResetsAt = billingEnd.ToUnixTimeSeconds() },
+        beforeReset) is null, "Invalid amount or non-credit allowance shown as credits");
+
+var nextReset = DateTimeOffset.UtcNow.AddDays(2);
+UsageSnapshot CreditReading(string? used, long end) => new(new RateLimitSnapshot
+{
+    IndividualLimit = new() { Unit = "credit", Used = used, ResetsAt = end },
+    Credits = new() { HasCredits = true, Balance = "2345.4321" }
+}, [], null, null, true);
+var reading = CreditReading("1234.567", nextReset.ToUnixTimeSeconds());
+var creditModel = new UsageViewModel(() => Task.FromResult(reading));
+await creditModel.RefreshAsync();
+Check(creditModel.CycleCreditsUsed == 1234.57m.ToString("N2") && creditModel.CreditBalance == 2345.43m.ToString("N2"),
+    "Dashboard must display usage and remaining balance independently");
+creditModel.ExpireCycleCredits(nextReset);
+Check(creditModel.CycleCreditVisibility == System.Windows.Visibility.Collapsed, "Old usage survived a delayed refresh");
+reading = CreditReading("0", nextReset.AddMonths(1).ToUnixTimeSeconds());
+await creditModel.RefreshAsync();
+Check(creditModel.CycleCreditsUsed == 0m.ToString("N2"), "New cycle did not start with reported zero");
+reading = CreditReading(null, nextReset.AddMonths(1).ToUnixTimeSeconds());
+await creditModel.RefreshAsync();
+Check(creditModel.CycleCreditsUsed == "" && creditModel.CreditBalance == 2346m.ToString("N0"),
+    "Balance-only account inherited the previous cycle usage");
+Console.WriteLine("PASS: billing cycle credits, reset, currency and missing usage");
 
 Check(!CreditUseIndicator.MayUseCredits(true, true, false, "12"), "Warning appeared while included usage was allowed");
 Check(!CreditUseIndicator.MayUseCredits(null, true, false, "12"), "Warning inferred from missing permission data");

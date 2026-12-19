@@ -54,29 +54,17 @@ internal static class ClaudeUsageService
     internal static string Compact(List<ClaudeLimit> limits) =>
         $"{WindowUsage(limits, "Session (5h)", "0")} / {WindowUsage(limits, "Weekly", "0")}";
 
-    internal static string? FindLauncher(string home, string localData, string roamingData, string? path)
-    {
-        var candidates = new[]
-        {
-            Path.Combine(home, ".local", "bin", "claude.exe"),
-            Path.Combine(localData, "Microsoft", "WinGet", "Links", "claude.exe"),
-            Path.Combine(roamingData, "npm", "claude.cmd")
-        };
-        foreach (var candidate in candidates)
-            if (File.Exists(candidate)) return candidate;
+    internal static string? FindLauncher(string home, string localData, string roamingData, string? path) =>
+        CliCommand.ExistingLauncher(Path.Combine(home, ".local", "bin", "claude.exe")) ??
+        CliCommand.ExistingLauncher(Path.Combine(localData, "Microsoft", "WinGet", "Links", "claude.exe")) ??
+        CliCommand.ExistingLauncher(Path.Combine(roamingData, "npm", "claude.cmd")) ??
+        CliCommand.FindOnPath("claude", path);
 
-        foreach (var entry in (path ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
-        {
-            var directory = entry.Trim().Trim('"');
-            if (!Path.IsPathFullyQualified(directory)) continue;
-            foreach (var name in new[] { "claude.exe", "claude.cmd" })
-            {
-                var candidate = Path.Combine(directory, name);
-                if (File.Exists(candidate)) return candidate;
-            }
-        }
-        return null;
-    }
+    private static string? InstalledLauncher() => FindLauncher(
+        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+        Environment.GetEnvironmentVariable("PATH"));
 
     internal static Task SignInAsync() => RunAuthAsync("auth login", TimeSpan.FromMinutes(5));
     internal static Task SignOutAsync() => RunAuthAsync("auth logout", TimeSpan.FromSeconds(30));
@@ -84,10 +72,7 @@ internal static class ClaudeUsageService
     private static Task RunAuthAsync(string command, TimeSpan timeout)
     {
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        var executable = FindLauncher(home,
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            Environment.GetEnvironmentVariable("PATH"));
+        var executable = InstalledLauncher();
         if (executable is null)
             throw new FileNotFoundException("Claude Code is missing.");
         return CliCommand.RunAsync(executable, command, captureOutput: false, limit: timeout, workingDirectory: home);
@@ -95,9 +80,9 @@ internal static class ClaudeUsageService
 
     private static async Task RenewSessionAsync()
     {
-        var executable = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-            ".local", "bin", "claude.exe");
-        if (!File.Exists(executable)) return;
+        var executable = InstalledLauncher();
+        // Automatic renewal only launches a native executable, never a script through a shell.
+        if (executable is null || !executable.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) return;
 
         // Let Claude Code handle renewal and credential rotation. Never submit a prompt.
         var start = new ProcessStartInfo(executable)

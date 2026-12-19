@@ -30,6 +30,17 @@
             <Style TargetType="ScrollBar" BasedOn="{StaticResource DashboardScrollBar}" />
         </ScrollViewer.Resources>
         <StackPanel Grid.IsSharedSizeScope="True">
+            <TextBlock Text="Providers" Style="{StaticResource SectionHeading}" />
+            <WrapPanel>
+                <CheckBox x:Name="ShowClaudeCheckBox" Content="Show Claude" Foreground="#E6E8EE"
+                          IsEnabled="{Binding ShowChatGPT}" Click="Providers_Click" Margin="0,0,18,0" />
+                <CheckBox x:Name="ShowChatGPTCheckBox" Content="Show ChatGPT" Foreground="#E6E8EE"
+                          IsEnabled="{Binding ShowClaude}" Click="Providers_Click" />
+            </WrapPanel>
+            <TextBlock Text="Keep at least one provider on. Hiding a provider pauses its checks and keeps you signed in. Run setup again to install a missing tool."
+                       Foreground="#B4B8C0" TextWrapping="Wrap" Margin="0,5,0,0" />
+            <TextBlock x:Name="ProviderError" Visibility="Collapsed" Foreground="#E9B267" TextWrapping="Wrap" />
+            <Separator Background="#414650" Margin="0,14,0,12" />
             <TextBlock Text="General" Style="{StaticResource SectionHeading}" />
             <CheckBox x:Name="LaunchAtLoginCheckBox" Content="Launch at login" Foreground="#E6E8EE"
                       Click="LaunchAtLogin_Click" AutomationProperties.Name="Launch at login" />
@@ -63,6 +74,7 @@
                 </StackPanel>
             </Grid>
             <TextBlock x:Name="PreferenceError" Visibility="Collapsed" TextWrapping="Wrap" FontSize="12" Foreground="#E9B267" Margin="0,6,0,0" />
+            <StackPanel Visibility="{Binding ClaudeVisibility}">
             <Separator Background="#414650" Margin="0,14,0,12" />
             <TextBlock Text="Claude" Style="{StaticResource SectionHeading}" />
             <TextBlock Text="{Binding ClaudeAccount}" Style="{StaticResource AccountLabel}" />
@@ -79,6 +91,8 @@
             <DockPanel><TextBlock x:Name="RefreshValue" DockPanel.Dock="Right" Foreground="#E6E8EE" Width="35" /><Slider x:Name="ClaudeRefreshSlider" Minimum="5" Maximum="30" TickFrequency="5" IsSnapToTickEnabled="True" ValueChanged="ClaudeRefresh_Changed" AutomationProperties.Name="Claude refresh minutes" /></DockPanel>
             <WrapPanel Margin="0,8,0,6"><Button Content="Refresh Claude" Click="RefreshClaude_Click" IsEnabled="{Binding CanRefreshClaude}" Padding="8,4" Margin="0,0,8,0" /><Button Content="Open Claude usage" Click="OpenClaude_Click" Padding="8,4" /></WrapPanel>
             <TextBlock Text="Uses your Claude Code sign-in. The chart shows percentage points of weekly allowance consumed." Foreground="#B4B8C0" TextWrapping="Wrap" />
+            </StackPanel>
+            <StackPanel Visibility="{Binding ChatGptVisibility}">
             <Separator Background="#414650" Margin="0,14,0,12" />
             <TextBlock Text="ChatGPT / Codex" Style="{StaticResource SectionHeading}" />
             <TextBlock Text="{Binding ChatGptAccount}" Style="{StaticResource AccountLabel}" />
@@ -91,7 +105,7 @@
                     Padding="9,5" Background="#2563A6" Foreground="White" />
             <TextBlock Text="{Binding CodexSignInMessage}" Visibility="{Binding CodexSignInMessageVisibility}"
                        TextWrapping="Wrap" FontSize="12" Foreground="#B4B8C0" Margin="0,0,0,8" />
-            <TextBlock x:Name="CodexMissingText" Text="Codex was not found. Choose an executable in CLI details."
+            <TextBlock x:Name="CodexMissingText" Text="Codex was not found. Run setup again to add Codex or choose an executable in CLI details."
                        Visibility="Collapsed" FontSize="12" Foreground="#B4B8C0" TextWrapping="Wrap" Margin="0,0,0,6" />
             <TextBlock Text="{Binding CodexVersions}" FontSize="12" Foreground="#E6E8EE" TextWrapping="Wrap" />
             <TextBlock Text="{Binding CodexUpdateStatus}" Visibility="{Binding CodexUpdateStatusVisibility}"
@@ -122,6 +136,7 @@
                     <TextBlock x:Name="CodexError" Visibility="Collapsed" TextWrapping="Wrap" FontSize="12" Foreground="#E9B267" Margin="0,4,0,0" />
                 </StackPanel>
             </Expander>
+            </StackPanel>
             <Separator Background="#414650" Margin="0,14,0,12" />
             <TextBlock Text="Updates &amp; About LLM Usage" Style="{StaticResource SectionHeading}" />
             <TextBlock x:Name="VersionText" Foreground="#E6E8EE" />

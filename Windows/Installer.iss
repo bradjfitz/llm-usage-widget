@@ -4,6 +4,7 @@
   #define MyAppVersion "0.0.0"
 #endif
 #define MyAppExeName "LLM Usage.exe"
+#define SettingsPath "Software\asetho\ChatGPT Usage"
 
 [Setup]
 AppId={{#MyAppId}
@@ -41,13 +42,16 @@ Type: files; Name: "{userprograms}\ChatGPT Usage.lnk"
 [Registry]
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "LLM Usage"; ValueData: """{app}\{#MyAppExeName}"""; Flags: uninsdeletevalue; Check: ShouldEnableStartup
 ; Preserve legacy settings shared with existing customized installations.
+Root: HKCU; Subkey: "{#SettingsPath}"; ValueType: dword; ValueName: "ShowChatGPT"; ValueData: "{code:ProviderSetting|ShowChatGPT}"; Check: SaveProviders
+Root: HKCU; Subkey: "{#SettingsPath}"; ValueType: dword; ValueName: "ShowClaude"; ValueData: "{code:ProviderSetting|ShowClaude}"; Check: SaveProviders
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "Launch {#MyAppName}"; Flags: nowait postinstall skipifsilent
 
 [Code]
 var
-  ToolsPage: TInputOptionWizardPage;
+  ProvidersPage, ToolsPage: TInputOptionWizardPage;
+  ChatGPTProvider, ClaudeProvider: Integer;
   CodexOption, ClaudeOption: Integer;
   IsUpgrade: Boolean;
 
@@ -70,33 +74,114 @@ const
     'Invoke-WebRequest -UseBasicParsing -Uri ''https://claude.ai/install.ps1'' -OutFile $installer' + #13#10 +
     '& $installer latest' + #13#10;
 
-function IsClaudeCodeInstalled: Boolean;
+{ Match RegisteredCodex.Find without enumerating the protected WindowsApps folder
+  or invoking a shell on machines where the tools are already installed. }
+function GetPackagesByPackageFamily(Family: String; var Count: Cardinal;
+  Names: String; var BufferLength: Cardinal; Buffer: String): Integer;
+  external 'GetPackagesByPackageFamily@kernel32.dll stdcall delayload';
+function GetPackagePathByFullName(FullName: String; var PathLength: Cardinal;
+  Path: String): Integer;
+  external 'GetPackagePathByFullName@kernel32.dll stdcall delayload';
+
+const
+  Family = 'OpenAI.Codex_2p2nqsd0c76g0';
+  InsufficientBuffer = 122;
+
+function HasRegisteredCodex: Boolean;
 var
-  SearchPath: String;
+  Count, BufferLength, PathLength: Cardinal;
+  Names, Buffer, PackageName, Path: String;
+  First, I: Integer;
 begin
-  SearchPath := GetEnv('PATH');
+  Result := False;
+  if GetWindowsVersion < $06020000 then Exit;
+  Count := 0;
+  BufferLength := 0;
+  if GetPackagesByPackageFamily(Family, Count, '', BufferLength, '') <> InsufficientBuffer then Exit;
+  { Windows returns a pointer array plus a buffer of null-terminated package names. }
+  Names := StringOfChar(#0, Count * 4);
+  Buffer := StringOfChar(#0, BufferLength);
+  if GetPackagesByPackageFamily(Family, Count, Names, BufferLength, Buffer) <> 0 then Exit;
+  First := 1;
+  for I := 1 to Length(Buffer) do
+    if Buffer[I] = #0 then
+    begin
+      PackageName := Copy(Buffer, First, I - First);
+      First := I + 1;
+      PathLength := 0;
+      if GetPackagePathByFullName(PackageName, PathLength, '') = InsufficientBuffer then
+      begin
+        Path := StringOfChar(#0, PathLength);
+        if GetPackagePathByFullName(PackageName, PathLength, Path) = 0 then
+          if FileExists(AddBackslash(Copy(Path, 1, PathLength - 1)) + 'app\resources\codex.exe') then
+          begin
+            Result := True;
+            Exit;
+          end;
+      end;
+    end;
+end;
+
+function IsLauncher(const Path: String): Boolean;
+var
+  Extension: String;
+  I: Integer;
+begin
+  Result := False;
+  if (Copy(Path, 2, 2) <> ':\') and (Copy(Path, 1, 2) <> '\\') then Exit;
+  Extension := Lowercase(ExtractFileExt(Path));
+  if Extension = '.cmd' then
+  begin
+    for I := 1 to Length(Path) do
+      if (Path[I] < ' ') or (Pos(Path[I], '%!"') > 0) then Exit;
+  end
+  else if Extension <> '.exe' then Exit;
+  Result := FileExists(Path);
+end;
+
+function OnSearchPath(const Tool: String): Boolean;
+var
+  SearchPath, Directory: String;
+  Stop: Integer;
+begin
+  Result := False;
+  SearchPath := GetEnv('PATH') + ';';
+  while SearchPath <> '' do
+  begin
+    Stop := Pos(';', SearchPath);
+    Directory := RemoveQuotes(Trim(Copy(SearchPath, 1, Stop - 1)));
+    Delete(SearchPath, 1, Stop);
+    if (Directory <> '') and (IsLauncher(AddBackslash(Directory) + Tool + '.exe') or
+      IsLauncher(AddBackslash(Directory) + Tool + '.cmd')) then
+    begin
+      Result := True;
+      Exit;
+    end;
+  end;
+end;
+
+function IsClaudeCodeInstalled: Boolean;
+begin
   Result :=
-    FileExists(ExpandConstant('{userprofile}\.local\bin\claude.exe')) or
+    FileExists(ExpandConstant('{%USERPROFILE}\.local\bin\claude.exe')) or
     FileExists(ExpandConstant('{localappdata}\Microsoft\WinGet\Links\claude.exe')) or
-    FileExists(ExpandConstant('{userappdata}\npm\claude.cmd')) or
-    (FileSearch('claude.exe', SearchPath) <> '') or
-    (FileSearch('claude.cmd', SearchPath) <> '');
+    IsLauncher(ExpandConstant('{userappdata}\npm\claude.cmd')) or
+    OnSearchPath('claude');
 end;
 
 function IsCodexCliInstalled: Boolean;
 var
-  ConfiguredExecutable: String;
-  SearchPath: String;
+  SelectedExecutable: String;
 begin
-  ConfiguredExecutable := GetEnv('CODEX_EXECUTABLE');
-  SearchPath := GetEnv('PATH');
-
   Result :=
-    ((ConfiguredExecutable <> '') and FileExists(ConfiguredExecutable)) or
+    (RegQueryStringValue(HKCU, '{#SettingsPath}', 'CodexExecutablePath', SelectedExecutable) and
+      IsLauncher(SelectedExecutable)) or
+    IsLauncher(GetEnv('CODEX_EXECUTABLE')) or
     FileExists(ExpandConstant('{localappdata}\Programs\OpenAI\Codex\bin\codex.exe')) or
-    FileExists(ExpandConstant('{userappdata}\npm\codex.cmd')) or
-    (FileSearch('codex.exe', SearchPath) <> '') or
-    (FileSearch('codex.cmd', SearchPath) <> '');
+    FileExists(ExpandConstant('{localappdata}\Microsoft\WinGet\Links\codex.exe')) or
+    IsLauncher(ExpandConstant('{userappdata}\npm\codex.cmd')) or
+    OnSearchPath('codex') or
+    HasRegisteredCodex;
 end;
 
 function IsCompanionUpdate: Boolean;
@@ -118,48 +203,80 @@ begin
   Result := True;
 end;
 
-procedure InitializeWizard;
+function SaveProviders: Boolean;
+begin
+  Result := ProvidersPage <> nil;
+end;
+
+function ProviderSetting(Name: String): String;
+begin
+  Result := '0';
+  if not SaveProviders then Exit;
+  if ((Name = 'ShowChatGPT') and ProvidersPage.Values[ChatGPTProvider]) or
+     ((Name = 'ShowClaude') and ProvidersPage.Values[ClaudeProvider]) then Result := '1';
+end;
+
+function ProviderEnabled(const Name: String): Boolean;
 var
-  NeedCodex, NeedClaude: Boolean;
-  Instructions: String;
+  Value: Cardinal;
+begin
+  Result := (not RegQueryDWordValue(HKCU, '{#SettingsPath}', Name, Value)) or (Value <> 0);
+end;
+
+function ProviderLabel(const Provider, Tool: String; Installed: Boolean): String;
+begin
+  if Installed then Result := Provider + ' (' + Tool + ' found)'
+  else Result := Provider + ' (requires ' + Tool + ')';
+end;
+
+procedure InitializeWizard;
 begin
   CodexOption := -1;
   ClaudeOption := -1;
-  if IsCompanionUpdate then Exit;
+  { Managed installs and updates never change provider settings or download tools. }
+  if WizardSilent or IsCompanionUpdate then Exit;
 
-  NeedCodex := not IsCodexCliInstalled;
-  NeedClaude := (not WizardSilent) and (not IsClaudeCodeInstalled);
-  if not (NeedCodex or NeedClaude) then Exit;
+  ProvidersPage := CreateInputOptionPage(wpSelectDir, 'Choose providers',
+    'Which usage limits should the widget show?',
+    'Choose one or both providers. You can change this later in Settings. ' +
+    'Setup reuses tools it finds and offers missing tools on the next page.', False, False);
+  ChatGPTProvider := ProvidersPage.Add(ProviderLabel('ChatGPT', 'Codex CLI', IsCodexCliInstalled));
+  ClaudeProvider := ProvidersPage.Add(ProviderLabel('Claude', 'Claude Code', IsClaudeCodeInstalled));
+  ProvidersPage.Values[ChatGPTProvider] := ProviderEnabled('ShowChatGPT');
+  ProvidersPage.Values[ClaudeProvider] := ProviderEnabled('ShowClaude');
 
-  Instructions := 'Select the tools to download from their publishers. You can also install them later. ' +
-    'After setup, click the taskbar widget and open Settings to sign in.' + #13#10;
-  if NeedCodex then
-    Instructions := Instructions + #13#10 + 'ChatGPT: select Sign in with ChatGPT.';
-  if NeedClaude then
-    Instructions := Instructions + #13#10 + 'Claude: select Sign in with Claude.';
-
-  ToolsPage := CreateInputOptionPage(wpSelectDir, 'Connect your accounts',
-    'Choose the tools LLM Usage needs to display your usage limits.', Instructions, False, False);
-  if NeedCodex then
-  begin
-    CodexOption := ToolsPage.Add('Install the official Codex CLI for ChatGPT');
-    ToolsPage.Values[CodexOption] := True;
-  end;
-  if NeedClaude then
-  begin
-    ClaudeOption := ToolsPage.Add('Install the latest Claude Code CLI from Anthropic');
-    ToolsPage.Values[ClaudeOption] := True;
-  end;
+  ToolsPage := CreateInputOptionPage(ProvidersPage.ID, 'Optional downloads',
+    'Choose which missing tools to install.',
+    'These tools are required to display usage. Select a tool to download it from its publisher, ' +
+    'or leave it unchecked to install it later. After installation, sign in from the widget''s Settings.',
+    False, False);
 end;
 
 function NextButtonClick(CurPageID: Integer): Boolean;
 begin
   Result := True;
-  if (ToolsPage = nil) or (CurPageID <> ToolsPage.ID) then Exit;
-  if (CodexOption >= 0) and (not ToolsPage.Values[CodexOption]) and (not IsCodexCliInstalled) then
-    Result := MsgBox(
-      'Without Codex CLI, LLM Usage cannot display ChatGPT limits. Continue without installing it?',
-      mbConfirmation, MB_YESNO) = IDYES;
+  if (ProvidersPage = nil) or (CurPageID <> ProvidersPage.ID) then Exit;
+  if not (ProvidersPage.Values[ChatGPTProvider] or ProvidersPage.Values[ClaudeProvider]) then
+  begin
+    MsgBox('Select at least one provider to continue.', mbInformation, MB_OK);
+    Result := False;
+    Exit;
+  end;
+
+  { Rebuild on every visit, including when the user goes back and changes providers. }
+  ToolsPage.CheckListBox.Items.Clear;
+  CodexOption := -1;
+  ClaudeOption := -1;
+  if ProvidersPage.Values[ChatGPTProvider] and (not IsCodexCliInstalled) then
+    CodexOption := ToolsPage.Add('Install Codex CLI from OpenAI for ChatGPT');
+  if ProvidersPage.Values[ClaudeProvider] and (not IsClaudeCodeInstalled) then
+    ClaudeOption := ToolsPage.Add('Install Claude Code from Anthropic for Claude');
+end;
+
+function ShouldSkipPage(PageID: Integer): Boolean;
+begin
+  Result := (ToolsPage <> nil) and (PageID = ToolsPage.ID) and
+    (CodexOption < 0) and (ClaudeOption < 0);
 end;
 
 function RunToolInstaller(const ToolName, ScriptName, Script: String): String;
@@ -195,7 +312,7 @@ begin
   Result := '';
   if ToolsPage = nil then Exit;
 
-  if (CodexOption >= 0) and ToolsPage.Values[CodexOption] and (not IsCodexCliInstalled) then
+  if ProvidersPage.Values[ChatGPTProvider] and (CodexOption >= 0) and ToolsPage.Values[CodexOption] and (not IsCodexCliInstalled) then
   begin
     Result := RunToolInstaller('Codex CLI', 'install-codex-cli.ps1', CodexInstallScript);
     if Result <> '' then
@@ -211,7 +328,7 @@ begin
     DeleteFile(ExpandConstant('{localappdata}\Temp\ChatGPTUsage-CodexInstall.log'));
   end;
 
-  if (ClaudeOption >= 0) and ToolsPage.Values[ClaudeOption] and (not IsClaudeCodeInstalled) then
+  if ProvidersPage.Values[ClaudeProvider] and (ClaudeOption >= 0) and ToolsPage.Values[ClaudeOption] and (not IsClaudeCodeInstalled) then
   begin
     Result := RunToolInstaller('Claude Code', 'install-claude-code.ps1', ClaudeInstallScript);
     if (Result = '') and (not IsClaudeCodeInstalled) then
